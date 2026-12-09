@@ -44,7 +44,7 @@ UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").rstrip("/"
 UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "")
 # ==========================================
 
-# Custom Emoji IDs (31 IDs List + Updated IDs from screenshots)
+# Custom Emoji IDs
 E_CHECK_BLUE = "5208727996315220567"
 E_LIGHTNING = "5456140674028019486"
 E_SIREN_ALERT = "5314504236132747481"
@@ -77,12 +77,13 @@ E_SOON_BADGE = "5440621591387980068"
 E_SWIRL_BLUE = "5188481279963715781"
 E_CHECK_GREEN = "5206607081334906820"
 
-# Additional IDs from screenshots (44935.jpg, 44936.jpg, 44929.jpg)
+# Updated IDs from screenshots
 E_BTN_OTC_BARS = "5231200819986047254"
 E_BTN_COMPOUND_BOLT = "5224607267797606837"
 E_BTN_SESSION_CAL = "5413879192267805083"
 E_BTN_RULES_PIN = "5397782960512444700"
-E_BTN_DEL_CROSS = "5240241223632954241"
+E_BTN_DEL_CROSS = "5210952531676504517"
+E_BTN_AI_ROCKET = "5188481279963715781"
 
 E_START_CROWN = "6165794224810759701"
 E_START_GLOBE = "5447410659077661506"
@@ -239,20 +240,31 @@ def get_total_users() -> int:
     return len(get_all_users())
 
 
+def get_user_display_name(update: Update) -> str:
+    user = update.effective_user if update and update.effective_user else getattr(update.chat_join_request, 'from_user', None)
+    if user:
+        full_name = f"{user.first_name or ''} {user.last_name or ''}".strip()
+        if full_name:
+            return full_name
+        if user.username:
+            return f"@{user.username}"
+    return "Trader"
+
+
 def build_welcome_message(user_display: str) -> str:
     safe_user = html.escape(user_display)
     return (
-        f'{ce(E_START_CROWN, "👑")}𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓{ce(E_START_CROWN, "👑")}\n\n'
-        f'{ce(E_MOON_STARS, "🌕")}𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐁𝐀𝐂𝐊, {safe_user}!\n\n'
-        f'{ce(E_START_GLOBE, "🌐")}𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐓𝐎 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐇𝐔𝐁{ce(E_START_DIAMOND, "💎")}\n\n'
+        f'{ce(E_START_CROWN, "👑")} <b>𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓</b> {ce(E_START_CROWN, "👑")}\n\n'
+        f'{ce(E_MOON_STARS, "🌕")} <b>𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐁𝐀𝐂𝐊, {safe_user}!</b>\n\n'
+        f'{ce(E_START_GLOBE, "🌐")} <b>𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐓𝐎 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐇𝐔𝐁</b> {ce(E_DRINK_TOAST, "🍷")}\n\n'
         f'{ce(E_START_STATS, "📊")} <b>𝐀𝐜𝐜𝐞𝐬𝐬 𝐓𝐫𝐚𝐝𝐢𝐧𝐠 𝐒𝐢𝐠𝐧𝐚𝐥𝐬, 𝐌𝐚𝐫𝐤𝐞𝐭 𝐀𝐧𝐚𝐥𝐲𝐬𝐢𝐬, 𝐀𝐜𝐜𝐨𝐮𝐧𝐭 𝐆𝐮𝐢𝐝𝐞𝐬, 𝐕𝐈𝐏 𝐀𝐜𝐜𝐞𝐬𝐬, 𝐚𝐧𝐝 𝐁𝐨𝐭 𝐅𝐞𝐚𝐭𝐮𝐫𝐞𝐬 — 𝐀𝐥𝐥 𝐈𝐧 𝐎𝐧𝐞 𝐏𝐥𝐚𝐜𝐞.</b>\n\n'
         f'━━━━━━━━━━━━━━━━━━\n\n'
-        f'{ce(E_START_LINK, "🔗")}𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋:\n'
+        f'{ce(E_START_LINK, "🔗")} <b>𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋:</b>\n'
         f'{CHANNEL_LINK}\n\n'
         f'━━━━━━━━━━━━━━━━━━\n\n'
-        f'{ce(E_START_BOLT, "☄️")}<b>𝐒𝐭𝐚𝐲 𝐂𝐨𝐧𝐧𝐞𝐜𝐭𝐞𝐝 • 𝐒𝐭𝐚𝐲 𝐈𝐧𝐟𝐨𝐫𝐦𝐞𝐝</b>\n\n'
-        f'{ce(E_START_DOWN, "⬇️")}<b>𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍</b>\n\n'
-        f'{ce(E_START_SHIELD, "🛡")}<b>𝐓𝐫𝐚𝐝𝐢𝐧𝐠 𝐢𝐧𝐯𝐨𝐥𝐯𝐞𝐬 𝐟𝐢𝐧𝐚𝐧𝐜𝐢𝐚𝐥 𝐫𝐢𝐬𝐤. 𝐒𝐢𝐠𝐧𝐚𝐥𝐬 𝐚𝐫𝐞 𝐧𝐨𝐭 𝐠𝐮𝐚𝐫𝐚𝐧𝐭𝐞𝐞𝐝 𝐩𝐫𝐨𝐟𝐢𝐭𝐬.</b>'
+        f'{ce(E_START_BOLT, "☄️")} <b>𝐒𝐭𝐚𝐲 𝐂𝐨𝐧𝐧𝐞𝐜𝐭𝐞𝐝 • 𝐒𝐭𝐚𝐲 𝐈𝐧𝐟𝐨𝐫𝐦𝐞𝐝</b>\n\n'
+        f'{ce(E_START_DOWN, "⬇️")} <b>𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍</b>\n\n'
+        f'{ce(E_START_SHIELD, "🛡")} <b>𝐓𝐫𝐚𝐝𝐢𝐧𝐠 𝐢𝐧𝐯𝐨𝐥𝐯𝐞𝐬 𝐟𝐢𝐧𝐚𝐧𝐜𝐢𝐚𝐥 𝐫𝐢𝐬𝐤. 𝐒𝐢𝐠𝐧𝐚𝐥𝐬 𝐚𝐫𝐞 𝐧𝐨𝐭 𝐠𝐮𝐚𝐫𝐚𝐧𝐭𝐞𝐞𝐝 𝐩𝐫𝐨𝐟𝐢𝐭𝐬.</b>'
     )
 
 
@@ -373,7 +385,7 @@ def main_menu_keyboard():
             btn("𝐌.𝐊 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒", "primary", E_BTN_SESSION_CAL, callback_data="session_timings"),
         ],
         [
-            btn("𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎", "success", E_LIGHTNING, callback_data="ai_signals_pro"),
+            btn("𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎", "success", E_BTN_AI_ROCKET, callback_data="ai_signals_pro"),
         ],
         [
             btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
@@ -450,7 +462,8 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
 # Start Command Handler
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await send_data_to_log_channel(update, context, "Bot /start Command")
-    welcome_text = build_welcome_message("😈☠️ 𝗠.𝗞 𝗛𝗔𝗖𝗞𝗘𝗥 ☠️😈")
+    user_display = get_user_display_name(update)
+    welcome_text = build_welcome_message(user_display)
     await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
 
@@ -739,6 +752,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
     chat_id = query.message.chat.id
     message_id = query.message.message_id
     data = query.data
+    user_display = get_user_display_name(update)
 
     if data == "pending_open_dashboard":
         try:
@@ -746,7 +760,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         except Exception as e:
             print(f"Delete pending message error: {e}")
 
-        welcome_text = build_welcome_message("😈☠️ 𝗠.𝗞 𝗛𝗔𝗖𝗞𝗘𝗥 ☠️😈")
+        welcome_text = build_welcome_message(user_display)
         await context.bot.send_message(chat_id=chat_id, text=welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "otc_live":
@@ -869,7 +883,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
     elif data == "ai_signals_pro":
         resp_text = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_LIGHTNING, "🤖")} 𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎 {ce(E_LIGHTNING, "🤖")}\n\n'
+            f'{ce(E_BTN_AI_ROCKET, "🚀")} 𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎 {ce(E_BTN_AI_ROCKET, "🚀")}\n\n'
             f'{ce(E_FOUR_STARS, "🚀")} 𝐄𝐋𝐄𝐕𝐀𝐓𝐄 𝐘𝐎𝐔𝐑 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐆𝐀𝐌𝐄!\n\n'
             f'{ce(E_SHOOTING_STAR, "📊")} <b>Explore AI-assisted trading signals and market insights with our premium signals bot, designed for traders who want a smarter trading experience.</b> {ce(E_LIGHTNING, "⚡")}\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐂𝐄𝐒𝐒:\n'
@@ -1263,7 +1277,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         await context.bot.edit_message_text(feedback_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "back_home":
-        welcome_text = build_welcome_message("😈☠️ 𝗠.𝗞 𝗛𝗔𝗖𝗞𝗘𝗥 ☠️😈")
+        welcome_text = build_welcome_message(user_display)
         await context.bot.edit_message_text(welcome_text, chat_id=chat_id, message_id=message_id, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "back_home_delete":
