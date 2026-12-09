@@ -1,4 +1,4 @@
-import os
+content://com.android.externalstorage.documents/tree/primary%3ANEW%20ALLLL::primary:NEW ALLLL/𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓import os
 import logging
 import asyncio
 import datetime
@@ -32,7 +32,7 @@ BOT_NAME = "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 
 BOT_USERNAME = "@MK_TRADER_OFFICIAL_BOT"
 LOG_CHANNEL_ID = -1003724080321
 VERIFY_CHANNEL_ID = -1003873965542
-BROADCAST_CHANNEL_ID = -1004470268041
+BROADCAST_CHANNEL_ID = -1003770321016
 
 CHANNEL_LINK = "https://t.me/+FdbFgVgsoT41ZGU8"
 QUOTEX_LINK = "https://broker-qx.pro/?lid=2428520"
