@@ -4,6 +4,8 @@ import asyncio
 import datetime
 import json
 import html
+import urllib.request
+import urllib.error
 from http.server import BaseHTTPRequestHandler
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, BotCommand
 from telegram.ext import (
@@ -37,16 +39,58 @@ CHANNEL_LINK = "https://t.me/+FdbFgVgsoT41ZGU8"
 QUOTEX_LINK = "https://broker-qx.pro/?lid=2428520"
 ADMIN_USERNAME = "https://t.me/MK_TRADER586"
 ADMIN_USER_ID = 7588675873
+
+# Upstash Redis Settings (Vercel Environment Variables mein set karein)
+UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").rstrip("/")
+UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "")
 # ==========================================
 
 WAITING_FOR_TRADER_ID = 1
 
+JOIN_COUNTER_KEY = "mk_bot:join_counter"
+START_COUNTER_KEY = "mk_bot:start_counter"
+USERS_SET_KEY = "mk_bot:users_set"
+
+# Fallback /tmp paths (sirf tab use honge agar Upstash env vars set na hon)
 JOIN_COUNTER_FILE = "/tmp/join_counter_mk.txt"
 START_COUNTER_FILE = "/tmp/start_counter_mk.txt"
 USERS_DB_FILE = "/tmp/users_db_mk.json"
 
+
+def redis_enabled() -> bool:
+    return bool(UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN)
+
+
+def redis_cmd(args: list):
+    """Execute a command against Upstash Redis REST API."""
+    if not redis_enabled():
+        return None
+    url = UPSTASH_REDIS_REST_URL
+    payload = json.dumps(args).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {UPSTASH_REDIS_REST_TOKEN}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if "error" in data and data["error"]:
+                print(f"Upstash Redis error: {data['error']}")
+                return None
+            return data.get("result")
+    except Exception as e:
+        print(f"Upstash Redis request error: {e}")
+        return None
+
+
 def ce(emoji_id: str, fallback: str) -> str:
     return f'<tg-emoji emoji-id="{emoji_id}">{fallback}</tg-emoji>'
+
 
 def btn(text: str, style: str = "primary", emoji_id: str = None, url: str = None, callback_data: str = None) -> InlineKeyboardButton:
     kwargs = {"style": style}
@@ -56,22 +100,52 @@ def btn(text: str, style: str = "primary", emoji_id: str = None, url: str = None
         return InlineKeyboardButton(text, url=url, api_kwargs=kwargs)
     return InlineKeyboardButton(text, callback_data=callback_data, api_kwargs=kwargs)
 
-def get_next_count(file_path):
+
+def get_next_count(key_or_file: str) -> int:
+    if redis_enabled():
+        redis_key = JOIN_COUNTER_KEY if "join" in key_or_file else START_COUNTER_KEY
+        res = redis_cmd(["INCR", redis_key])
+        if res is not None:
+            return int(res)
+
     try:
         count = 1
-        if os.path.exists(file_path):
-            with open(file_path, "r") as f:
+        if os.path.exists(key_or_file):
+            with open(key_or_file, "r") as f:
                 content = f.read().strip()
                 if content.isdigit():
                     count = int(content) + 1
-        with open(file_path, "w") as f:
+        with open(key_or_file, "w") as f:
             f.write(str(count))
         return count
     except Exception as e:
         print(f"Counter error: {e}")
         return 1
 
-def save_user_id(user_id):
+
+def get_current_count(key_or_file: str) -> int:
+    if redis_enabled():
+        redis_key = JOIN_COUNTER_KEY if "join" in key_or_file else START_COUNTER_KEY
+        res = redis_cmd(["GET", redis_key])
+        if res is not None and str(res).isdigit():
+            return int(res)
+
+    try:
+        if os.path.exists(key_or_file):
+            with open(key_or_file, "r") as f:
+                content = f.read().strip()
+                if content.isdigit():
+                    return int(content)
+    except Exception as e:
+        print(f"Get counter error: {e}")
+    return 0
+
+
+def save_user_id(user_id: int):
+    uid = int(user_id)
+    if redis_enabled():
+        redis_cmd(["SADD", USERS_SET_KEY, str(uid)])
+
     try:
         users = set()
         if os.path.exists(USERS_DB_FILE):
@@ -79,22 +153,44 @@ def save_user_id(user_id):
                 content = f.read().strip()
                 if content:
                     users = set(json.loads(content))
-        users.add(user_id)
+        users.add(uid)
         with open(USERS_DB_FILE, "w") as f:
             f.write(json.dumps(list(users)))
     except Exception as e:
         print(f"User save error: {e}")
 
-def get_total_users():
+
+def get_all_users() -> set:
+    users = set()
+    if redis_enabled():
+        res = redis_cmd(["SMEMBERS", USERS_SET_KEY])
+        if isinstance(res, list):
+            for item in res:
+                try:
+                    users.add(int(item))
+                except Exception:
+                    pass
+
     try:
         if os.path.exists(USERS_DB_FILE):
             with open(USERS_DB_FILE, "r") as f:
                 content = f.read().strip()
                 if content:
-                    return len(json.loads(content))
-        return 0
-    except:
-        return 0
+                    for item in json.loads(content):
+                        users.add(int(item))
+    except Exception as e:
+        print(f"Get all users error: {e}")
+
+    return users
+
+
+def get_total_users() -> int:
+    if redis_enabled():
+        res = redis_cmd(["SCARD", USERS_SET_KEY])
+        if res is not None:
+            return int(res)
+    return len(get_all_users())
+
 
 # ==========================================
 # 🌟 DATA LOG FUNCTION
@@ -171,6 +267,7 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
     except Exception as e:
         print(f"Log error: {e}")
 
+
 # ==========================================
 # 📌 MAIN MENU BUTTONS
 # ==========================================
@@ -225,6 +322,7 @@ def main_menu_keyboard():
         ],
     ]
     return InlineKeyboardMarkup(keyboard)
+
 
 # ==========================================
 # 🎯 JOIN REQUEST PENDING HANDLER
@@ -284,6 +382,7 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
     except Exception as e:
         print(f"Join request message error: {e}")
 
+
 # Start Command Handler
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -305,6 +404,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
+
 # Channel Command Handler (/channel)
 async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     resp_text = (
@@ -319,6 +419,7 @@ async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", "5375338737028841420", callback_data="back_home")],
     ])
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
 
 # Signals Command Handler (/signals)
 async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -341,6 +442,7 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ])
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML")
 
+
 # VIP Command Handler (/vip)
 async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     resp_text = (
@@ -360,6 +462,7 @@ async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ])
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
+
 # Contact Owner Command Handler (/contact)
 async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     contact_text = (
@@ -375,6 +478,7 @@ async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ])
     await update.message.reply_text(contact_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
+
 # Admin Stats Command
 async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -382,17 +486,20 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     total_users = get_total_users()
-    start_count = get_next_count(START_COUNTER_FILE) - 1
-    join_count = get_next_count(JOIN_COUNTER_FILE) - 1
+    start_count = get_current_count(START_COUNTER_FILE)
+    join_count = get_current_count(JOIN_COUNTER_FILE)
+    storage_mode = "Upstash Redis (Permanent)" if redis_enabled() else "Temporary (/tmp)"
 
     stats_text = (
         f'{ce("5231200819986047254", "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce("5231200819986047254", "📊")}\n\n'
         f'{ce("5438496463044752972", "⭐")} <b>Total Unique Users:</b> <code>{total_users}</code>\n'
         f'{ce("5415655814079723871", "🔝")} <b>Total /start Count:</b> <code>{start_count}</code>\n'
-        f'{ce("5424818078833715060", "📢")} <b>Total Join Requests:</b> <code>{join_count}</code>\n\n'
+        f'{ce("5424818078833715060", "📢")} <b>Total Join Requests:</b> <code>{join_count}</code>\n'
+        f'{ce("5422439311196834318", "💡")} <b>Storage Mode:</b> <b>{html.escape(storage_mode)}</b>\n\n'
         f'{ce("5224607267797606837", "⚡")} <b>Bot Status:</b> <b>Online & Running</b> {ce("5206607081334906820", "✅")}'
     )
     await update.message.reply_text(stats_text, parse_mode="HTML")
+
 
 # Admin Broadcast Command
 async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -410,13 +517,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     broadcast_text = html.escape(" ".join(context.args))
 
     try:
-        users = set()
-        if os.path.exists(USERS_DB_FILE):
-            with open(USERS_DB_FILE, "r") as f:
-                content = f.read().strip()
-                if content:
-                    users = set(json.loads(content))
-
+        users = get_all_users()
         success = 0
         failed = 0
         for uid in users:
@@ -424,7 +525,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await context.bot.send_message(chat_id=uid, text=broadcast_text, parse_mode="HTML", disable_web_page_preview=True)
                 success += 1
                 await asyncio.sleep(0.02)
-            except:
+            except Exception:
                 failed += 1
 
         await update.message.reply_text(
@@ -439,18 +540,13 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode="HTML"
         )
 
+
 # Automatic Forwarder from Upcoming Postings Channel
 async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         message = update.channel_post or update.edited_channel_post
         if message and message.chat.id == BROADCAST_CHANNEL_ID:
-            users = set()
-            if os.path.exists(USERS_DB_FILE):
-                with open(USERS_DB_FILE, "r") as f:
-                    content = f.read().strip()
-                    if content:
-                        users = set(json.loads(content))
-
+            users = get_all_users()
             for uid in users:
                 try:
                     await context.bot.copy_message(
@@ -463,6 +559,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                     print(f"Forward error to user {uid}: {ex}")
     except Exception as e:
         print(f"Channel forward handler error: {e}")
+
 
 # Trader ID Verification Flow via Button
 async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -483,6 +580,7 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
     context.user_data["verify_prompt_msg_id"] = sent.message_id
     return WAITING_FOR_TRADER_ID
 
+
 async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     text_input = update.message.text.strip()
@@ -490,6 +588,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     if not text_input.isdigit() or len(text_input) < 5:
         return
 
+    save_user_id(user.id)
     trader_id = html.escape(text_input)
 
     try:
@@ -501,12 +600,12 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     if prompt_msg_id:
         try:
             await context.bot.delete_message(chat_id=user.id, message_id=prompt_msg_id)
-        except:
+        except Exception:
             pass
 
     try:
         await context.bot.delete_message(chat_id=user.id, message_id=update.message.message_id - 1)
-    except:
+    except Exception:
         pass
 
     verify_channel_msg = (
@@ -557,21 +656,26 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     await context.bot.send_message(chat_id=user.id, text=user_success_text, reply_markup=user_kb, parse_mode="HTML")
     return ConversationHandler.END
 
+
 async def cancel_verification(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     try:
         await query.message.delete()
-    except:
+    except Exception:
         pass
     return ConversationHandler.END
+
 
 async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return
+    if update.effective_user:
+        save_user_id(update.effective_user.id)
     text = update.message.text.strip()
     if text.isdigit() and len(text) >= 5:
         await receive_trader_id_handler(update, context)
+
 
 # ==========================================
 # 📄 BUTTON CALLBACK HANDLER
@@ -579,6 +683,9 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
 async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+    if query.from_user:
+        save_user_id(query.from_user.id)
+
     chat_id = query.message.chat.id
     message_id = query.message.message_id
     data = query.data
@@ -614,7 +721,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         await asyncio.sleep(2)
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=loading_msg.message_id)
-        except:
+        except Exception:
             pass
 
         resp_text = (
@@ -648,7 +755,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         await asyncio.sleep(2)
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=loading_msg.message_id)
-        except:
+        except Exception:
             pass
 
         resp_text = (
@@ -682,7 +789,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         await asyncio.sleep(2)
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=loading_msg.message_id)
-        except:
+        except Exception:
             pass
 
         now_pkt = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
@@ -1140,6 +1247,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             await context.bot.delete_message(chat_id=chat_id, message_id=message_id)
         except Exception as e:
             print(f"Delete message error: {e}")
+
 
 # Vercel Serverless Webhook Handler
 class handler(BaseHTTPRequestHandler):
