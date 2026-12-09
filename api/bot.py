@@ -44,7 +44,7 @@ UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").rstrip("/"
 UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "")
 # ==========================================
 
-# Custom Emoji IDs (31 IDs List)
+# Custom Emoji IDs (31 IDs List + Updated IDs from screenshots)
 E_CHECK_BLUE = "5208727996315220567"
 E_LIGHTNING = "5456140674028019486"
 E_SIREN_ALERT = "5314504236132747481"
@@ -76,6 +76,22 @@ E_BALLOONS = "6224445623895069779"
 E_SOON_BADGE = "5440621591387980068"
 E_SWIRL_BLUE = "5188481279963715781"
 E_CHECK_GREEN = "5206607081334906820"
+
+# Additional IDs from screenshots (44935.jpg, 44936.jpg, 44929.jpg)
+E_BTN_OTC_BARS = "5231200819986047254"
+E_BTN_COMPOUND_BOLT = "5224607267797606837"
+E_BTN_SESSION_CAL = "5413879192267805083"
+E_BTN_RULES_PIN = "5397782960512444700"
+E_BTN_DEL_CROSS = "5240241223632954241"
+
+E_START_CROWN = "6165794224810759701"
+E_START_GLOBE = "5447410659077661506"
+E_START_DIAMOND = "5112103846474155227"
+E_START_STATS = "5231200819986047254"
+E_START_LINK = "6100657257605763582"
+E_START_BOLT = "5224607267797606837"
+E_START_DOWN = "6206354659003600828"
+E_START_SHIELD = "6114136544312824398"
 
 WAITING_FOR_TRADER_ID = 1
 
@@ -223,6 +239,23 @@ def get_total_users() -> int:
     return len(get_all_users())
 
 
+def build_welcome_message(user_display: str) -> str:
+    safe_user = html.escape(user_display)
+    return (
+        f'{ce(E_START_CROWN, "👑")}𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓{ce(E_START_CROWN, "👑")}\n\n'
+        f'{ce(E_MOON_STARS, "🌕")}𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐁𝐀𝐂𝐊, {safe_user}!\n\n'
+        f'{ce(E_START_GLOBE, "🌐")}𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐓𝐎 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐇𝐔𝐁{ce(E_START_DIAMOND, "💎")}\n\n'
+        f'{ce(E_START_STATS, "📊")} <b>𝐀𝐜𝐜𝐞𝐬𝐬 𝐓𝐫𝐚𝐝𝐢𝐧𝐠 𝐒𝐢𝐠𝐧𝐚𝐥𝐬, 𝐌𝐚𝐫𝐤𝐞𝐭 𝐀𝐧𝐚𝐥𝐲𝐬𝐢𝐬, 𝐀𝐜𝐜𝐨𝐮𝐧𝐭 𝐆𝐮𝐢𝐝𝐞𝐬, 𝐕𝐈𝐏 𝐀𝐜𝐜𝐞𝐬𝐬, 𝐚𝐧𝐝 𝐁𝐨𝐭 𝐅𝐞𝐚𝐭𝐮𝐫𝐞𝐬 — 𝐀𝐥𝐥 𝐈𝐧 𝐎𝐧𝐞 𝐏𝐥𝐚𝐜𝐞.</b>\n\n'
+        f'━━━━━━━━━━━━━━━━━━\n\n'
+        f'{ce(E_START_LINK, "🔗")}𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋:\n'
+        f'{CHANNEL_LINK}\n\n'
+        f'━━━━━━━━━━━━━━━━━━\n\n'
+        f'{ce(E_START_BOLT, "☄️")}<b>𝐒𝐭𝐚𝐲 𝐂𝐨𝐧𝐧𝐞𝐜𝐭𝐞𝐝 • 𝐒𝐭𝐚𝐲 𝐈𝐧𝐟𝐨𝐫𝐦𝐞𝐝</b>\n\n'
+        f'{ce(E_START_DOWN, "⬇️")}<b>𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍</b>\n\n'
+        f'{ce(E_START_SHIELD, "🛡")}<b>𝐓𝐫𝐚𝐝𝐢𝐧𝐠 𝐢𝐧𝐯𝐨𝐥𝐯𝐞𝐬 𝐟𝐢𝐧𝐚𝐧𝐜𝐢𝐚𝐥 𝐫𝐢𝐬𝐤. 𝐒𝐢𝐠𝐧𝐚𝐥𝐬 𝐚𝐫𝐞 𝐧𝐨𝐭 𝐠𝐮𝐚𝐫𝐚𝐧𝐭𝐞𝐞𝐝 𝐩𝐫𝐨𝐟𝐢𝐭𝐬.</b>'
+    )
+
+
 # ==========================================
 # 🌟 NORMAL DATA LOG FUNCTION (NO CUSTOM EMOJI IDS)
 # ==========================================
@@ -305,7 +338,7 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
 def main_menu_keyboard():
     keyboard = [
         [
-            btn("𝐎𝐓𝐂 𝐋𝐢𝐯𝐞 𝐒𝐢𝐠𝐧𝐚𝐥𝐬", "primary", E_FIRE, callback_data="otc_live"),
+            btn("𝐎𝐓𝐂 𝐋𝐢𝐯𝐞 𝐒𝐢𝐠𝐧𝐚𝐥𝐬", "primary", E_BTN_OTC_BARS, callback_data="otc_live"),
             btn("𝐀𝐧𝐚𝐥𝐲𝐬𝐢𝐬 𝐒𝐢𝐠𝐧𝐚𝐥𝐬", "success", E_FOUR_STARS, callback_data="analysis_signals"),
         ],
         [
@@ -321,15 +354,15 @@ def main_menu_keyboard():
             btn("𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "primary", E_DIAMOND, callback_data="vip_joining"),
         ],
         [
-            btn("𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐑𝐔𝐋𝐄𝐒", "primary", E_SHIELD_BLUE, callback_data="trading_rules"),
+            btn("𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐑𝐔𝐋𝐄𝐒", "primary", E_BTN_RULES_PIN, callback_data="trading_rules"),
             btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "success", E_TROPHY_CUP, callback_data="mk_premium_vip"),
         ],
         [
-            btn("𝐃𝐀𝐈𝐋𝐘 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", "success", E_LIGHTNING, callback_data="daily_compounding"),
+            btn("𝐃𝐀𝐈𝐋𝐘 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", "success", E_BTN_COMPOUND_BOLT, callback_data="daily_compounding"),
             btn("$𝟑𝟎 𝐓𝐎 $𝟓𝟎𝟎 𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓", "primary", E_MEDAL_RIBBON, callback_data="tour_challenge"),
         ],
         [
-            btn("𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐃𝐄𝐋𝐄𝐓𝐈𝐎𝐍", "danger", E_SIREN_ALERT, callback_data="acc_deleting"),
+            btn("𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐃𝐄𝐋𝐄𝐓𝐈𝐎𝐍", "danger", E_BTN_DEL_CROSS, callback_data="acc_deleting"),
             btn("𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐂𝐑𝐄𝐀𝐓𝐈𝐎𝐍", "primary", E_SHOOTING_STAR, callback_data="acc_creation_guidance"),
         ],
         [
@@ -337,7 +370,7 @@ def main_menu_keyboard():
             btn("𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "success", E_PARTY_POPPER, callback_data="tournament_joining"),
         ],
         [
-            btn("𝐌.𝐊 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒", "primary", E_BEACON_RED, callback_data="session_timings"),
+            btn("𝐌.𝐊 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒", "primary", E_BTN_SESSION_CAL, callback_data="session_timings"),
         ],
         [
             btn("𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎", "success", E_LIGHTNING, callback_data="ai_signals_pro"),
@@ -416,23 +449,8 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 # Start Command Handler
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = update.effective_user
     await send_data_to_log_channel(update, context, "Bot /start Command")
-
-    user_name = html.escape(user.first_name if user and user.first_name else "Trader")
-    welcome_text = (
-        f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-        f'{ce(E_SHOOTING_STAR, "✨")} 𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐁𝐀𝐂𝐊, {user_name.upper()}!\n\n'
-        f'{ce(E_FIRE, "🌐")} 𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐓𝐎 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐇𝐔𝐁 {ce(E_DIAMOND, "💎")}\n\n'
-        f'{ce(E_FOUR_STARS, "📊")} <b>Access Trading Signals, Market Analysis, Account Guides, VIP Access, and Bot Features — All In One Place.</b>\n\n'
-        f'━━━━━━━━━━━━━━━━━━\n\n'
-        f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋:\n'
-        f'{CHANNEL_LINK}\n\n'
-        f'━━━━━━━━━━━━━━━━━━\n\n'
-        f'{ce(E_LIGHTNING, "⚡")} <b>Stay Connected • Stay Informed</b>\n\n'
-        f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍\n\n'
-        f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Trading involves financial risk. Signals are not guaranteed profits.</b>'
-    )
+    welcome_text = build_welcome_message("😈☠️ 𝗠.𝗞 𝗛𝗔𝗖𝗞𝗘𝗥 ☠️😈")
     await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
 
@@ -728,20 +746,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         except Exception as e:
             print(f"Delete pending message error: {e}")
 
-        user_name = html.escape(query.from_user.first_name if query.from_user and query.from_user.first_name else "Trader")
-        welcome_text = (
-            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_SHOOTING_STAR, "✨")} 𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐁𝐀𝐂𝐊, {user_name.upper()}!\n\n'
-            f'{ce(E_FIRE, "🌐")} 𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐓𝐎 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐇𝐔𝐁 {ce(E_DIAMOND, "💎")}\n\n'
-            f'{ce(E_FOUR_STARS, "📊")} <b>Access Trading Signals, Market Analysis, Account Guides, VIP Access, and Bot Features — All In One Place.</b>\n\n'
-            f'━━━━━━━━━━━━━━━━━━\n\n'
-            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋:\n'
-            f'{CHANNEL_LINK}\n\n'
-            f'━━━━━━━━━━━━━━━━━━\n\n'
-            f'{ce(E_LIGHTNING, "⚡")} <b>Stay Connected • Stay Informed</b>\n\n'
-            f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍\n\n'
-            f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Trading involves financial risk. Signals are not guaranteed profits.</b>'
-        )
+        welcome_text = build_welcome_message("😈☠️ 𝗠.𝗞 𝗛𝗔𝗖𝗞𝗘𝗥 ☠️😈")
         await context.bot.send_message(chat_id=chat_id, text=welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "otc_live":
@@ -1258,20 +1263,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         await context.bot.edit_message_text(feedback_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "back_home":
-        user_name = html.escape(query.from_user.first_name if query.from_user and query.from_user.first_name else "Trader")
-        welcome_text = (
-            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_SHOOTING_STAR, "✨")} 𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐁𝐀𝐂𝐊, {user_name.upper()}!\n\n'
-            f'{ce(E_FIRE, "🌐")} 𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐓𝐎 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐇𝐔𝐁 {ce(E_DIAMOND, "💎")}\n\n'
-            f'{ce(E_FOUR_STARS, "📊")} <b>Access Trading Signals, Market Analysis, Account Guides, VIP Access, and Bot Features — All In One Place.</b>\n\n'
-            f'━━━━━━━━━━━━━━━━━━\n\n'
-            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋:\n'
-            f'{CHANNEL_LINK}\n\n'
-            f'━━━━━━━━━━━━━━━━━━\n\n'
-            f'{ce(E_LIGHTNING, "⚡")} <b>Stay Connected • Stay Informed</b>\n\n'
-            f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍\n\n'
-            f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Trading involves financial risk. Signals are not guaranteed profits.</b>'
-        )
+        welcome_text = build_welcome_message("😈☠️ 𝗠.𝗞 𝗛𝗔𝗖𝗞𝗘𝗥 ☠️😈")
         await context.bot.edit_message_text(welcome_text, chat_id=chat_id, message_id=message_id, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "back_home_delete":
