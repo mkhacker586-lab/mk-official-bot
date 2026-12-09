@@ -1,4 +1,4 @@
-content://com.android.externalstorage.documents/tree/primary%3ANEW%20ALLLL::primary:NEW ALLLL/𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓import os
+import os
 import logging
 import asyncio
 import datetime
