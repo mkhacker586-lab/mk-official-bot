@@ -521,8 +521,8 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     )
 
     admin_kb = InlineKeyboardMarkup([
-        [btn("𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", "5443038326535759644", url=f"tg://user?id={user.id}")],
-        [btn("𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", "5424972470023104089", url="https://t.me/MK_TRADER_OFFICIAL_BOT")],
+        [btn("💬 𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", "5443038326535759644", url=f"tg://user?id={user.id}")],
+        [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", "5424972470023104089", url="https://t.me/MK_TRADER_OFFICIAL_BOT")],
     ])
 
     try:
