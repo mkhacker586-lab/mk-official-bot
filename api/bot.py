@@ -301,12 +301,12 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
 
 
 # ==========================================
-# 📌 MAIN MENU BUTTONS (ORIGINAL STYLE + SELECTIVE NEW EMOJIS)
+# 📌 MAIN MENU BUTTONS (UPDATED PER MARKED ICONS)
 # ==========================================
 def main_menu_keyboard():
     keyboard = [
         [
-            btn("𝐎𝐓𝐂 𝐋𝐢𝐯𝐞 𝐒𝐢𝐠𝐧𝐚𝐥𝐬", "primary", E_SHOOTING_STAR, callback_data="otc_live"),
+            btn("𝐎𝐓𝐂 𝐋𝐢𝐯𝐞 𝐒𝐢𝐠𝐧𝐚𝐥𝐬", "primary", E_FIRE, callback_data="otc_live"),
             btn("𝐀𝐧𝐚𝐥𝐲𝐬𝐢𝐬 𝐒𝐢𝐠𝐧𝐚𝐥𝐬", "success", E_FOUR_STARS, callback_data="analysis_signals"),
         ],
         [
@@ -315,36 +315,36 @@ def main_menu_keyboard():
         ],
         [
             btn("𝐏𝐞𝐫𝐬𝐨𝐧𝐚𝐥 𝐒𝐞𝐬𝐬𝐢𝐨𝐧𝐬", "primary", E_CROWN, callback_data="personal_sessions"),
-            btn("𝐋𝐨𝐬𝐬 𝐑𝐞𝐜𝐨𝐯𝐞𝐫𝐲 𝐒𝐞𝐬𝐬𝐢𝐨𝐧𝐬", "danger", E_DIAMOND, callback_data="loss_recovery"),
+            btn("𝐋𝐨𝐬𝐬 𝐑𝐞𝐜𝐨𝐯𝐞𝐫𝐲 𝐒𝐞𝐬𝐬𝐢𝐨𝐧𝐬", "danger", E_SHIELD_BADGE, callback_data="loss_recovery"),
         ],
         [
-            btn("𝐇𝐨𝐰 𝐓𝐨 𝐂𝐑𝐄𝐀𝐓𝐄 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_CHECK_BLUE, callback_data="how_to_create"),
+            btn("𝐇𝐨𝐰 𝐓𝐨 𝐂𝐑𝐄𝐀𝐓𝐄 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_SEND_PLANE, callback_data="how_to_create"),
             btn("𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "primary", E_DIAMOND, callback_data="vip_joining"),
         ],
         [
             btn("𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐑𝐔𝐋𝐄𝐒", "primary", E_SHIELD_BLUE, callback_data="trading_rules"),
-            btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "success", E_DIAMOND, callback_data="mk_premium_vip"),
+            btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "success", E_SPARKLE_PARTY, callback_data="mk_premium_vip"),
         ],
         [
             btn("𝐃𝐀𝐈𝐋𝐘 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", "success", E_LIGHTNING, callback_data="daily_compounding"),
             btn("$𝟑𝟎 𝐓𝐎 $𝟓𝟎𝟎 𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓", "primary", E_TROPHY_CUP, callback_data="tour_challenge"),
         ],
         [
-            btn("𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐃𝐄𝐋𝐄𝐓𝐈𝐎𝐍", "danger", E_WARN_TRIANGLE, callback_data="acc_deleting"),
-            btn("𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐂𝐑𝐄𝐀𝐓𝐈𝐎𝐍", "primary", E_SPARKLE_PARTY, callback_data="acc_creation_guidance"),
+            btn("𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐃𝐄𝐋𝐄𝐓𝐈𝐎𝐍", "danger", E_SIREN_ALERT, callback_data="acc_deleting"),
+            btn("𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐂𝐑𝐄𝐀𝐓𝐈𝐎𝐍", "primary", E_SHOOTING_STAR, callback_data="acc_creation_guidance"),
         ],
         [
             btn("𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐄𝐃𝐔𝐂𝐀𝐓𝐈𝐎𝐍", "primary", E_MIC_STAGE, callback_data="trading_guidance"),
             btn("𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "success", E_MEDAL_RIBBON, callback_data="tournament_joining"),
         ],
         [
-            btn("𝐌.𝐊 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒", "primary", E_CLOCK_BLUE, callback_data="session_timings"),
+            btn("𝐌.𝐊 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒", "primary", E_SOON_BADGE, callback_data="session_timings"),
         ],
         [
             btn("𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎", "success", E_LIGHTNING, callback_data="ai_signals_pro"),
         ],
         [
-            btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start"),
+            btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_SHOOTING_STAR, callback_data="verify_id_start"),
         ],
         [
             btn("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_DIAMOND, url=CHANNEL_LINK),
@@ -376,24 +376,24 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
         f'{ce(E_CHAT_BUBBLE, "💌")} <b>Your join request has been received and is currently pending admin approval. You\'ll get access once your request is accepted.</b> {ce(E_HEART_RED, "❤️")}\n\n'
         f'{ce(E_SHIELD_BLUE, "📜")} 𝐂𝐎𝐌𝐌𝐔𝐍𝐈𝐓𝐘 𝐆𝐔𝐈𝐃𝐄𝐋𝐈𝐍𝐄𝐒\n\n'
         f'{ce(E_TARGET_RING, "🎯")} 𝐅𝐎𝐋𝐋𝐎𝐖 𝐀𝐋𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒\n'
-        f'{ce(E_CLOCK_BLUE, "⏰")} <b>Join on time and stay active during scheduled sessions.</b>\n\n'
-        f'{ce(E_SPARKLE_PARTY, "📝")} 𝐒𝐄𝐍𝐃 𝐅𝐄𝐄𝐃𝐁𝐀𝐂𝐊\n'
+        f'{ce(E_SOON_BADGE, "⏰")} <b>Join on time and stay active during scheduled sessions.</b>\n\n'
+        f'{ce(E_MEDAL_RIBBON, "📝")} 𝐒𝐄𝐍𝐃 𝐅𝐄𝐄𝐃𝐁𝐀𝐂𝐊\n'
         f'{ce(E_CHECK_BLUE, "✅")} <b>Submit your session feedback after every session.</b>\n\n'
         f'{ce(E_SHOOTING_STAR, "📊")} 𝐒𝐓𝐀𝐘 𝐔𝐏𝐃𝐀𝐓𝐄𝐃\n'
         f'{ce(E_LIGHTNING, "⚡")} <b>Follow official announcements and market updates.</b>\n\n'
         f'{ce(E_SEND_PLANE, "🤝")} 𝐌𝐀𝐈𝐍𝐓𝐀𝐈𝐍 𝐃𝐈𝐒𝐂𝐈𝐏𝐋𝐈𝐍𝐄\n'
-        f'{ce(E_DIAMOND, "💎")} <b>Respect community rules and follow the instructions.</b>\n\n'
+        f'{ce(E_SHIELD_BADGE, "💎")} <b>Respect community rules and follow the instructions.</b>\n\n'
         f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐌𝐀𝐍𝐀𝐆𝐄 𝐑𝐈𝐒𝐊 𝐖𝐈𝐒𝐄𝐋𝐘\n'
         f'<b>Never make decisions without understanding the risks.</b>\n\n'
         f'{ce(E_FOUR_STARS, "🚀")} 𝐀𝐂𝐂𝐄𝐒𝐒 𝐀𝐋𝐋 𝐁𝐎𝐓 𝐅𝐄𝐀𝐓𝐔𝐑𝐄𝐒\n\n'
-        f'{ce(E_ARROW_CIRCLE, "👇")} 𝐂𝐋𝐈𝐂𝐊 𝐓𝐎 𝐎𝐏𝐄𝐍 𝐁𝐎𝐓 𝐃𝐀𝐒𝐇𝐁𝐎𝐀𝐑𝐃'
+        f'{ce(E_PIN_DOT, "👇")} 𝐂𝐋𝐈𝐂𝐊 𝐓𝐎 𝐎𝐏𝐄𝐍 𝐁𝐎𝐓 𝐃𝐀𝐒𝐇𝐁𝐎𝐀𝐑𝐃'
     )
 
     kb = InlineKeyboardMarkup([
         [btn("𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
         [
             btn("𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CROWN, url="https://t.me/m/jY55Z4p_Yzhk"),
-            btn("𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘", "danger", E_DIAMOND, url="https://t.me/m/i7Y4TWPaMWZk"),
+            btn("𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘", "danger", E_SHIELD_BADGE, url="https://t.me/m/i7Y4TWPaMWZk"),
         ],
         [
             btn("𝐕𝐈𝐏 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐂𝐄𝐒𝐒", "primary", E_DIAMOND, url="https://t.me/m/7LE78wShYTc0"),
@@ -431,7 +431,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f'{CHANNEL_LINK}\n\n'
         f'━━━━━━━━━━━━━━━━━━\n\n'
         f'{ce(E_LIGHTNING, "⚡")} <b>Stay Connected • Stay Informed</b>\n\n'
-        f'{ce(E_ARROW_CIRCLE, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍\n\n'
+        f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍\n\n'
         f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Trading involves financial risk. Signals are not guaranteed profits.</b>'
     )
     await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
@@ -444,11 +444,11 @@ async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f'{ce(E_TARGET_RING, "📢")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋\n\n'
         f'{ce(E_FOUR_STARS, "✨")} <b>Stay Connected • Stay Informed</b>\n\n'
         f'{ce(E_FIRE, "🔥")} <b>Get the Latest Trading Updates, Market Analysis, Signal Updates, and Official Announcements.</b>\n\n'
-        f'{ce(E_ARROW_CIRCLE, "👇")} 𝐓𝐚𝐩 𝐭𝐡𝐞 𝐁𝐮𝐭𝐭𝐨𝐧 𝐁𝐞𝐥𝐨𝐰 𝐭𝐨 𝐉𝐨𝐢𝐧 𝐎𝐮𝐫 𝐎𝐟𝐟𝐢𝐜𝐢𝐚𝐥 𝐂𝐡𝐚𝐧𝐧𝐞𝐥! {ce(E_TARGET_RING, "📢")}'
+        f'{ce(E_PIN_DOT, "👇")} 𝐓𝐚𝐩 𝐭𝐡𝐞 𝐁𝐮𝐭𝐭𝐨𝐧 𝐁𝐞𝐥𝐨𝐰 𝐭𝐨 𝐉𝐨𝐢𝐧 𝐎𝐮𝐫 𝐎𝐟𝐟𝐢𝐜𝐢𝐚𝐥 𝐂𝐡𝐚𝐧𝐧𝐞𝐥! {ce(E_TARGET_RING, "📢")}'
     )
     kb = InlineKeyboardMarkup([
         [btn("𝐉𝐎𝐈𝐍 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_DIAMOND, url=CHANNEL_LINK)],
-        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
     ])
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -462,7 +462,7 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f'{ce(E_LIGHTNING, "⚡")} 𝐋𝐈𝐕𝐄 𝐌𝐀𝐑𝐊𝐄𝐓 𝐓𝐑𝐄𝐍𝐃𝐒:\n<b>Get instant updates on running market sessions and active asset movements.</b>\n\n'
         f'{ce(E_FOUR_STARS, "📈")} 𝐏𝐑𝐈𝐂𝐄 𝐀𝐂𝐓𝐈𝐎𝐍 & 𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒:\n<b>Explore detailed support/resistance levels and professional chart breakdowns.</b>\n\n'
         f'{ce(E_TARGET_RING, "🎯")} 𝐒𝐈𝐆𝐍𝐀𝐋 𝐎𝐏𝐓𝐈𝐎𝐍𝐒:\n<b>Choose between OTC live signals, trend analysis, and future predictions.</b>\n\n'
-        f'{ce(E_ARROW_CIRCLE, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐏𝐑𝐄𝐅𝐄𝐑𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍 𝐅𝐑𝐎𝐌 𝐓𝐇𝐄 𝐌𝐄𝐍𝐔 𝐁𝐄𝐋𝐎𝐖:'
+        f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐏𝐑𝐄𝐅𝐄𝐑𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍 𝐅𝐑𝐎𝐌 𝐓𝐇𝐄 𝐌𝐄𝐍𝐔 𝐁𝐄𝐋𝐎𝐖:'
     )
     kb = InlineKeyboardMarkup([
         [
@@ -470,7 +470,7 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             btn("𝐀𝐧𝐚𝐥𝐲𝐬𝐢𝐬 𝐒𝐢𝐠𝐧𝐚𝐥𝐬", "success", E_FOUR_STARS, callback_data="analysis_signals"),
         ],
         [btn("𝐅𝐮𝐭𝐮𝐫𝐞 𝐒𝐢𝐠𝐧𝐚𝐥𝐬", "primary", E_SOON_BADGE, callback_data="future_signals")],
-        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
     ])
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML")
 
@@ -483,14 +483,14 @@ async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f'{ce(E_FOUR_STARS, "✨")} <b>Unlock exclusive advantages and elevate your trading journey with elite membership:</b>\n\n'
         f'{ce(E_SHOOTING_STAR, "📊")} <b>Explore Market Analysis, Trading Setups, Signal Updates, and VIP Channel Content.</b>\n\n'
         f'{ce(E_LINK_CHAIN, "🔗")} 𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
-        f'{ce(E_ARROW_CIRCLE, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐀𝐍𝐘 𝐎𝐏𝐓𝐈𝐎𝐍 𝐅𝐑𝐎𝐌 𝐓𝐇𝐄 𝐌𝐄𝐍𝐔 𝐁𝐄𝐋𝐎𝐖:'
+        f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐀𝐍𝐘 𝐎𝐏𝐓𝐈𝐎𝐍 𝐅𝐑𝐎𝐌 𝐓𝐇𝐄 𝐌𝐄𝐍𝐔 𝐁𝐄𝐋𝐎𝐖:'
     )
     kb = InlineKeyboardMarkup([
         [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
         [btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start")],
         [btn("𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "primary", E_DIAMOND, callback_data="vip_joining")],
         [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
-        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
     ])
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -502,11 +502,11 @@ async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f'{ce(E_CHAT_BUBBLE, "💬")} 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐌.𝐊 𝐎𝐖𝐍𝐄𝐑 {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_FOUR_STARS, "✨")} <b>If you have any questions, need VIP access approval, or want personal guidance, click the button below to contact the owner directly:</b>\n\n'
         f'{ce(E_LINK_CHAIN, "🔗")} 𝐃𝐈𝐑𝐄𝐂𝐓 𝐂𝐎𝐍𝐓𝐀𝐂𝐓:\n{ADMIN_USERNAME} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
-        f'{ce(E_ARROW_CIRCLE, "👇")} 𝐓𝐚𝐩 𝐭𝐡𝐞 "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 𝐍𝐎𝐖" 𝐛𝐮𝐭𝐭𝐨𝐧 𝐛𝐞𝐥𝐨𝐰! {ce(E_CHECK_BLUE, "✅")}'
+        f'{ce(E_PIN_DOT, "👇")} 𝐓𝐚𝐩 𝐭𝐡𝐞 "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 𝐍𝐎𝐖" 𝐛𝐮𝐭𝐭𝐨𝐧 𝐛𝐞𝐥𝐨𝐰! {ce(E_CHECK_BLUE, "✅")}'
     )
     kb = InlineKeyboardMarkup([
         [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 𝐍𝐎𝐖", "danger", E_CROWN, url=ADMIN_USERNAME)],
-        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
     ])
     await update.message.reply_text(contact_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -606,7 +606,7 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
     )
     kb = InlineKeyboardMarkup([
         [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
-        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
     ])
     sent = await context.bot.send_message(chat_id=query.message.chat.id, text=text, reply_markup=kb, parse_mode="HTML")
     context.user_data["verify_prompt_msg_id"] = sent.message_id
@@ -683,7 +683,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
 
     user_kb = InlineKeyboardMarkup([
         [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
-        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home_delete")],
+        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
     ])
 
     await context.bot.send_message(chat_id=user.id, text=user_success_text, reply_markup=user_kb, parse_mode="HTML")
@@ -740,7 +740,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{CHANNEL_LINK}\n\n'
             f'━━━━━━━━━━━━━━━━━━\n\n'
             f'{ce(E_LIGHTNING, "⚡")} <b>Stay Connected • Stay Informed</b>\n\n'
-            f'{ce(E_ARROW_CIRCLE, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍\n\n'
+            f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍\n\n'
             f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Trading involves financial risk. Signals are not guaranteed profits.</b>'
         )
         await context.bot.send_message(chat_id=chat_id, text=welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
@@ -748,7 +748,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
     elif data == "otc_live":
         loading_msg = await context.bot.send_message(
             chat_id=chat_id,
-            text=f'{ce(E_ARROW_CIRCLE, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_SOON_BADGE, "⏳")}',
+            text=f'{ce(E_LIGHTNING, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_SOON_BADGE, "⏳")}',
             parse_mode="HTML"
         )
         await asyncio.sleep(2)
@@ -763,26 +763,26 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_FOUR_STARS, "✨")} <b>Welcome to the professional OTC live trading hub. Here you receive high-accuracy real-time signals optimized for current market session.</b>\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐀𝐬𝐬𝐞𝐭: <b>USD/PHP (OTC)</b>\n'
             f'{ce(E_SHOOTING_STAR, "🟢")} 𝐃𝐢𝐫𝐞𝐜𝐭𝐢𝐨𝐧: <b>CALL (BUY)</b> {ce(E_FOUR_STARS, "📈")}\n'
-            f'{ce(E_CLOCK_BLUE, "🕒")} 𝐄𝐧𝐭𝐫𝐲 𝐓𝐢𝐦𝐞: <b>Next Candle / 1 Minute Expiry</b>\n'
+            f'{ce(E_SOON_BADGE, "🕒")} 𝐄𝐧𝐭𝐫𝐲 𝐓𝐢𝐦𝐞: <b>Next Candle / 1 Minute Expiry</b>\n'
             f'{ce(E_SHOOTING_STAR, "🌐")} 𝐓𝐢𝐦𝐞𝐳𝐨𝐧𝐞: <b>Pakistan Standard Time (UTC+05:00)</b>\n'
             f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐑𝐮𝐥𝐞: <b>1 Step MTG Allowed</b>\n\n'
             f'{ce(E_CROWN, "👤")} 𝐀𝐧𝐚𝐥𝐲𝐬𝐭: @MK_TRADER586 {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_ARROW_CIRCLE, "👇")} <b>Rate your trade performance below:</b>'
+            f'{ce(E_PIN_DOT, "👇")} <b>Rate your trade performance below:</b>'
         )
         kb = InlineKeyboardMarkup([
             [
                 btn("𝐖𝐈𝐍 (𝐈𝐓𝐌)", "success", E_CHECK_BLUE, callback_data="signal_win"),
                 btn("𝐋𝐎𝐒𝐒 (𝐎𝐓𝐌)", "danger", E_WARN_TRIANGLE, callback_data="signal_loss"),
             ],
-            [btn("𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐄 𝐍𝐄𝐖 𝐒𝐈𝐆𝐍𝐀𝐋", "primary", E_ARROW_CIRCLE, callback_data="otc_live")],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home_delete")],
+            [btn("𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐄 𝐍𝐄𝐖 𝐒𝐈𝐆𝐍𝐀𝐋", "primary", E_LIGHTNING, callback_data="otc_live")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
         ])
         await context.bot.send_message(chat_id=chat_id, text=resp_text, reply_markup=kb, parse_mode="HTML")
 
     elif data == "analysis_signals":
         loading_msg = await context.bot.send_message(
             chat_id=chat_id,
-            text=f'{ce(E_ARROW_CIRCLE, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_SOON_BADGE, "⏳")}',
+            text=f'{ce(E_LIGHTNING, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_SOON_BADGE, "⏳")}',
             parse_mode="HTML"
         )
         await asyncio.sleep(2)
@@ -797,26 +797,26 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_FOUR_STARS, "✨")} <b>Detailed technical and price action market analysis signals for digital options trading.</b>\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐀𝐬𝐬𝐞𝐭: <b>EUR/USD (Live Market)</b>\n'
             f'{ce(E_WARN_TRIANGLE, "🔴")} 𝐃𝐢𝐫𝐞𝐜𝐭𝐢𝐨𝐧: <b>PUT (SELL)</b> {ce(E_WARN_TRIANGLE, "📉")}\n'
-            f'{ce(E_CLOCK_BLUE, "🕒")} 𝐄𝐧𝐭𝐫𝐲: <b>Immediate / 1 Minute Expiry</b>\n'
+            f'{ce(E_SOON_BADGE, "🕒")} 𝐄𝐧𝐭𝐫𝐲: <b>Immediate / 1 Minute Expiry</b>\n'
             f'{ce(E_SHOOTING_STAR, "🌐")} 𝐓𝐢𝐦𝐞𝐳𝐨𝐧𝐞: <b>Pakistan Standard Time (UTC+05:00)</b>\n'
-            f'{ce(E_SPARKLE_PARTY, "💡")} 𝐒𝐞𝐭𝐮𝐩 𝐄𝐱𝐩𝐥𝐚𝐧𝐚𝐭𝐢𝐨𝐧: <b>Strong resistance level rejection accompanied by volume exhaustion.</b>\n\n'
+            f'{ce(E_MEDAL_RIBBON, "💡")} 𝐒𝐞𝐭𝐮𝐩 𝐄𝐱𝐩𝐥𝐚𝐧𝐚𝐭𝐢𝐨𝐧: <b>Strong resistance level rejection accompanied by volume exhaustion.</b>\n\n'
             f'{ce(E_CROWN, "👤")} 𝐀𝐧𝐚𝐥𝐲𝐬𝐭: @MK_TRADER586 {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_ARROW_CIRCLE, "👇")} <b>Rate your trade performance below:</b>'
+            f'{ce(E_PIN_DOT, "👇")} <b>Rate your trade performance below:</b>'
         )
         kb = InlineKeyboardMarkup([
             [
                 btn("𝐖𝐈𝐍 (𝐈𝐓𝐌)", "success", E_CHECK_BLUE, callback_data="signal_win"),
                 btn("𝐋𝐎𝐒𝐒 (𝐎𝐓𝐌)", "danger", E_WARN_TRIANGLE, callback_data="signal_loss"),
             ],
-            [btn("𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐄 𝐍𝐄𝐖 𝐒𝐈𝐆𝐍𝐀𝐋", "primary", E_ARROW_CIRCLE, callback_data="analysis_signals")],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home_delete")],
+            [btn("𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐄 𝐍𝐄𝐖 𝐒𝐈𝐆𝐍𝐀𝐋", "primary", E_LIGHTNING, callback_data="analysis_signals")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
         ])
         await context.bot.send_message(chat_id=chat_id, text=resp_text, reply_markup=kb, parse_mode="HTML")
 
     elif data == "future_signals":
         loading_msg = await context.bot.send_message(
             chat_id=chat_id,
-            text=f'{ce(E_ARROW_CIRCLE, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_SOON_BADGE, "⏳")}',
+            text=f'{ce(E_LIGHTNING, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_SOON_BADGE, "⏳")}',
             parse_mode="HTML"
         )
         await asyncio.sleep(2)
@@ -837,7 +837,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
 
         up_ico = ce(E_FOUR_STARS, "📈")
         dn_ico = ce(E_WARN_TRIANGLE, "📉")
-        tm_ico = ce(E_CLOCK_BLUE, "🕒")
+        tm_ico = ce(E_SOON_BADGE, "🕒")
         dm_ico = ce(E_DIAMOND, "💎")
 
         resp_text = (
@@ -857,8 +857,8 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐍𝐨𝐭𝐞: <b>Follow strict risk management and prepare your entries ahead of time.</b>'
         )
         kb = InlineKeyboardMarkup([
-            [btn("𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐂𝐇𝐄𝐃𝐔𝐋𝐄", "primary", E_ARROW_CIRCLE, callback_data="future_signals")],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home_delete")],
+            [btn("𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐂𝐇𝐄𝐃𝐔𝐋𝐄", "primary", E_LIGHTNING, callback_data="future_signals")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
         ])
         await context.bot.send_message(chat_id=chat_id, text=resp_text, reply_markup=kb, parse_mode="HTML")
 
@@ -886,7 +886,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐏𝐀𝐘𝐌𝐄𝐍𝐓", "primary", E_MEDAL_RIBBON, url=ADMIN_USERNAME),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -899,14 +899,14 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_SHOOTING_STAR, "🌍")} 𝐌𝐀𝐑𝐊𝐄𝐓 𝐓𝐈𝐌𝐈𝐍𝐆𝐒:\n<b>Optimize your setups across Asian, London, and New York trading sessions.</b>\n\n'
             f'{ce(E_FOUR_STARS, "📈")} 𝐏𝐑𝐈𝐂𝐄 𝐀𝐂𝐓𝐈𝐎𝐍 𝐆𝐔𝐈𝐃𝐄:\n<b>Master key chart patterns, market trends, and high-probability price movements.</b>\n\n'
             f'{ce(E_SHIELD_BLUE, "🛡️")} 𝐑𝐈𝐒𝐊 𝐀𝐖𝐀𝐑𝐄𝐍𝐄𝐒𝐒:\n<b>Implement strict capital protection rules and disciplined decision-making.</b>\n\n'
-            f'{ce(E_CLOCK_BLUE, "⏱️")} 𝐄𝐗𝐏𝐈𝐑𝐘 𝐓𝐈𝐌𝐄 𝐆𝐔𝐈𝐃𝐄:\n<b>Understand 1-minute and 5-minute execution strategies and key differences.</b>\n\n'
+            f'{ce(E_SOON_BADGE, "⏱️")} 𝐄𝐗𝐏𝐈𝐑𝐘 𝐓𝐈𝐌𝐄 𝐆𝐔𝐈𝐃𝐄:\n<b>Understand 1-minute and 5-minute execution strategies and key differences.</b>\n\n'
             f'{ce(E_MIC_STAGE, "📚")} 𝐏𝐑𝐎 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐓𝐄𝐑𝐌𝐒:\n<b>Learn essential market vocabulary, technical terms, and core definitions.</b>\n\n'
             f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
             f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏?\n<b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_BLUE, "✅")}'
         )
         kb = InlineKeyboardMarkup([
             [btn("𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄", "primary", E_MIC_STAGE, callback_data="trading_guidance")],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -918,10 +918,10 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_DIAMOND, "💎")} 𝐎𝐍𝐄-𝐓𝐎-𝐎𝐍𝐄 𝐌𝐄𝐍𝐓𝐎𝐑𝐒𝐇𝐈𝐏\n<b>Enjoy private sessions with direct interaction and personal guidance.</b>\n\n'
             f'{ce(E_SHOOTING_STAR, "📊")} 𝐈𝐍𝐃𝐈𝐕𝐈𝐃𝐔𝐀𝐋 𝐌𝐀𝐑𝐊𝐄𝐓 𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒\n<b>Discuss chart patterns, market movements & trading strategies personally.</b>\n\n'
             f'{ce(E_TARGET_RING, "🎯")} 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋𝐈𝐙𝐄𝐃 𝐒𝐄𝐒𝐒𝐈𝐎𝐍 𝐏𝐋𝐀𝐍\n<b>Sessions arranged according to your availability and learning requirements.</b>\n\n'
-            f'{ce(E_SPARKLE_PARTY, "🧠")} 𝐃𝐈𝐑𝐄𝐂𝐓 𝐏𝐑𝐎𝐅𝐄𝐒𝐒𝐈𝐎𝐍𝐀𝐋 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄\n<b>Get personal attention on trading psychology, discipline & risk management.</b>\n\n'
+            f'{ce(E_MEDAL_RIBBON, "🧠")} 𝐃𝐈𝐑𝐄𝐂𝐓 𝐏𝐑𝐎𝐅𝐄𝐒𝐒𝐈𝐎𝐍𝐀𝐋 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄\n<b>Get personal attention on trading psychology, discipline & risk management.</b>\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐄𝐗𝐂𝐋𝐔𝐒𝐈𝐕𝐄 𝐕𝐈𝐏 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐀𝐂𝐂𝐄𝐒𝐒\n<b>A private learning experience with direct communication and dedicated mentorship.</b>\n\n'
             f'{ce(E_FIRE, "🔥")} 𝐘𝐎𝐔𝐑 𝐒𝐄𝐒𝐒𝐈𝐎𝐍. 𝐘𝐎𝐔𝐑 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄. 𝐘𝐎𝐔𝐑 𝐋𝐄𝐀𝐑𝐍𝐈𝐍𝐆.\n\n'
-            f'{ce(E_ARROW_CIRCLE, "👇")} 𝐂𝐋𝐈𝐂𝐊 𝐁𝐄𝐋𝐎𝐖 𝐓𝐎 𝐔𝐍𝐋𝐎𝐂𝐊 𝐕𝐈𝐏 𝐃𝐄𝐓𝐀𝐈𝐋𝐒 𝐎𝐑 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐅𝐎𝐑 𝐘𝐎𝐔𝐑 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍:'
+            f'{ce(E_PIN_DOT, "👇")} 𝐂𝐋𝐈𝐂𝐊 𝐁𝐄𝐋𝐎𝐖 𝐓𝐎 𝐔𝐍𝐋𝐎𝐂𝐊 𝐕𝐈𝐏 𝐃𝐄𝐓𝐀𝐈𝐋𝐒 𝐎𝐑 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐅𝐎𝐑 𝐘𝐎𝐔𝐑 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍:'
         )
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
@@ -930,22 +930,22 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐅𝐎𝐑 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CHAT_BUBBLE, url=ADMIN_USERNAME)],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "loss_recovery":
         resp_text = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_DIAMOND, "💸")} 𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 & 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄 {ce(E_DIAMOND, "💸")}\n\n'
+            f'{ce(E_SHIELD_BADGE, "💸")} 𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 & 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄 {ce(E_SHIELD_BADGE, "💸")}\n\n'
             f'{ce(E_FOUR_STARS, "✨")} <b>Faced trading losses? Get dedicated one-to-one recovery guidance with M.K TRADER. Review previous trades, understand what went wrong & learn a more disciplined approach before making your next decision.</b>\n\n'
             f'{ce(E_WARN_TRIANGLE, "📉")} 𝐏𝐑𝐄𝐕𝐈𝐎𝐔𝐒 𝐋𝐎𝐒𝐒 𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒\n<b>• Detailed review of previous trades and mistakes.</b>\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐏𝐋𝐀𝐍𝐍𝐈𝐍𝐆\n<b>• Individual guidance to review your situation and plan your next steps responsibly.</b>\n\n'
-            f'{ce(E_SPARKLE_PARTY, "🧠")} 𝐄𝐌𝐎𝐓𝐈𝐎𝐍𝐀𝐋 𝐂𝐎𝐍𝐓𝐑𝐎𝐋 & 𝐃𝐈𝐒𝐂𝐈𝐏𝐋𝐈𝐍𝐄\n<b>• Learn to avoid revenge trading and impulsive decisions.</b>\n\n'
+            f'{ce(E_MEDAL_RIBBON, "🧠")} 𝐄𝐌𝐎𝐓𝐈𝐎𝐍𝐀𝐋 𝐂𝐎𝐍𝐓𝐑𝐎𝐋 & 𝐃𝐈𝐒𝐂𝐈𝐏𝐋𝐈𝐍𝐄\n<b>• Learn to avoid revenge trading and impulsive decisions.</b>\n\n'
             f'{ce(E_SHIELD_BLUE, "🛡️")} 𝐑𝐈𝐒𝐊 𝐌𝐀𝐍𝐀𝐆𝐄𝐌𝐄𝐍𝐓\n<b>• Understand risk limits and protect yourself from further unnecessary exposure.</b>\n\n'
             f'{ce(E_CROWN, "👤")} 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐕𝐈𝐏 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄\n<b>• Get one-to-one educational support and individual trade reviews.</b>\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 — 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄\n\n'
-            f'{ce(E_ARROW_CIRCLE, "👇")} 𝐂𝐋𝐈𝐂𝐊 𝐁𝐄𝐋𝐎𝐖 𝐓𝐎 𝐄𝐗𝐏𝐋𝐎𝐑𝐄 𝐕𝐈𝐏 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐎𝐑 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐓𝐇𝐄 𝐎𝐖𝐍𝐄𝐑'
+            f'{ce(E_PIN_DOT, "👇")} 𝐂𝐋𝐈𝐂𝐊 𝐁𝐄𝐋𝐎𝐖 𝐓𝐎 𝐄𝐗𝐏𝐋𝐎𝐑𝐄 𝐕𝐈𝐏 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐎𝐑 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐓𝐇𝐄 𝐎𝐖𝐍𝐄𝐑'
         )
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
@@ -953,14 +953,14 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "how_to_create":
         resp_text = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_SPARKLE_PARTY, "🎩")} 𝐇𝐎𝐖 𝐓𝐎 𝐂𝐑𝐄𝐀𝐓𝐄 𝐀𝐍𝐃 𝐕𝐄𝐑𝐈𝐅𝐘 𝐘𝐎𝐔𝐑 𝐀𝐂𝐂𝐎𝐔𝐍𝐓 {ce(E_SPARKLE_PARTY, "🎩")}\n\n'
+            f'{ce(E_SEND_PLANE, "🎩")} 𝐇𝐎𝐖 𝐓𝐎 𝐂𝐑𝐄𝐀𝐓𝐄 𝐀𝐍𝐃 𝐕𝐄𝐑𝐈𝐅𝐘 𝐘𝐎𝐔𝐑 𝐀𝐂𝐂𝐎𝐔𝐍𝐓 {ce(E_SEND_PLANE, "🎩")}\n\n'
             f'{ce(E_FOUR_STARS, "✨")} <b>Follow these simple steps to activate your VIP access:</b>\n\n'
             f'1. {ce(E_CHECK_BLUE, "✅")} 𝐂𝐑𝐄𝐀𝐓𝐄 𝐀𝐂𝐂𝐎𝐔𝐍𝐓: <b>Register your new account using the secure link provided below.</b>\n\n'
             f'2. {ce(E_CHECK_BLUE, "✅")} 𝐂𝐎𝐌𝐏𝐋𝐄𝐓𝐄 𝐒𝐄𝐓𝐔𝐏: <b>Finish your profile setup and complete your KYC identity verification.</b>\n\n'
@@ -976,7 +976,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1001,7 +1001,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1010,7 +1010,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
             f'{ce(E_SHIELD_BLUE, "📜")} 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐑𝐔𝐋𝐄𝐒 & 𝐏𝐒𝐘𝐂𝐇𝐎𝐋𝐎𝐆𝐘 𝐆𝐔𝐈𝐃𝐄 {ce(E_SHIELD_BLUE, "📜")}\n\n'
             f'{ce(E_FOUR_STARS, "✨")} <b>Build a professional trading mindset and protect your capital with core discipline:</b>\n\n'
-            f'{ce(E_SPARKLE_PARTY, "🧠")} 𝐄𝐌𝐎𝐓𝐈𝐎𝐍𝐀𝐋 𝐂𝐎𝐍𝐓𝐑𝐎𝐋: <b>Never trade with revenge mindset after a loss. Stay calm and stick to your strategy.</b>\n\n'
+            f'{ce(E_MEDAL_RIBBON, "🧠")} 𝐄𝐌𝐎𝐓𝐈𝐎𝐍𝐀𝐋 𝐂𝐎𝐍𝐓𝐑𝐎𝐋: <b>Never trade with revenge mindset after a loss. Stay calm and stick to your strategy.</b>\n\n'
             f'{ce(E_SHIELD_BLUE, "🛡️")} 𝐓𝐇𝐑𝐄𝐄-𝐋𝐎𝐒𝐒 𝐒𝐓𝐎𝐏 𝐑𝐔𝐋𝐄: <b>If you hit 3 consecutive losses, close your charts immediately and take a break.</b>\n\n'
             f'{ce(E_TARGET_RING, "🎯")} 𝐃𝐀𝐈𝐋𝐘 𝐓𝐀𝐑𝐆𝐄𝐓 𝐃𝐈𝐒𝐂𝐈𝐏𝐋𝐈𝐍𝐄: <b>Set daily profit goals. Once your target is achieved, stop trading and protect your gains.</b>\n\n'
             f'{ce(E_SHOOTING_STAR, "📊")} 𝐂𝐀𝐏𝐈𝐓𝐀𝐋 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍: <b>Never risk more than 2% to 5% of your total account balance on a single trade.</b>\n\n'
@@ -1021,7 +1021,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
                 btn("𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "success", E_DIAMOND, callback_data="vip_joining"),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1047,7 +1047,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1078,7 +1078,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1091,7 +1091,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_SHOOTING_STAR, "📊")} 𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓 𝐑𝐔𝐋𝐄𝐒:\n'
             f'{ce(E_FOUR_STARS, "↗️")} <b>Starting balance: $30</b>\n'
             f'{ce(E_TARGET_RING, "🎯")} <b>Target balance: $500</b>\n'
-            f'{ce(E_CLOCK_BLUE, "⏱️")} <b>Duration: 7 days</b>\n'
+            f'{ce(E_SOON_BADGE, "⏱️")} <b>Duration: 7 days</b>\n'
             f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Screenshot proof of progress required</b>\n\n'
             f'{ce(E_SHOOTING_STAR, "📊")} 𝐖𝐇𝐀𝐓 𝐘𝐎𝐔 𝐖𝐈𝐋𝐋 𝐆𝐄𝐓:\n'
             f'{ce(E_CHECK_BLUE, "✅")} <b>Exclusive 7-day challenge signals</b>\n'
@@ -1109,12 +1109,12 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "session_timings":
-        tm_ico = ce(E_CLOCK_BLUE, "⏱️")
+        tm_ico = ce(E_SOON_BADGE, "⏱️")
         resp_text = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
             f'{tm_ico} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒 {tm_ico}\n\n'
@@ -1141,7 +1141,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
                 btn("𝐉𝐎𝐈𝐍 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1152,7 +1152,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_FOUR_STARS, "✨")} <b>Follow these secure steps to close or reset your trading account:</b>\n\n'
             f'1. {ce(E_CHECK_BLUE, "✅")} 𝐂𝐋𝐄𝐀𝐑 𝐁𝐀𝐋𝐀𝐍𝐂𝐄: <b>Check your active balance and clear all pending financial transactions.</b>\n\n'
             f'2. {ce(E_SHOOTING_STAR, "📊")} 𝐑𝐄𝐕𝐈𝐄𝐖 𝐃𝐀𝐓𝐀: <b>Note that closing your account will permanently reset your trading history.</b>\n\n'
-            f'3. {ce(E_WARN_TRIANGLE, "❌")} 𝐃𝐄𝐋𝐄𝐓𝐄 𝐀𝐂𝐂𝐎𝐔𝐍𝐓: <b>Go to Profile Settings {ce(E_ARROW_CIRCLE, "➡️")} Delete Account, or contact official platform support if unavailable.</b>\n\n'
+            f'3. {ce(E_WARN_TRIANGLE, "❌")} 𝐃𝐄𝐋𝐄𝐓𝐄 𝐀𝐂𝐂𝐎𝐔𝐍𝐓: <b>Go to Profile Settings {ce(E_PIN_DOT, "➡️")} Delete Account, or contact official platform support if unavailable.</b>\n\n'
             f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐒𝐄𝐂𝐔𝐑𝐈𝐓𝐘 𝐖𝐀𝐑𝐍𝐈𝐍𝐆: <b>Never share your passwords or verification codes with anyone under any circumstances!</b>\n\n'
             f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
             f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_BLUE, "✅")}'
@@ -1164,14 +1164,14 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐇𝐎𝐖 𝐓𝐎 𝐉𝐎𝐈𝐍 𝐕𝐈𝐏", "primary", E_DIAMOND, callback_data="vip_joining")],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "acc_creation_guidance":
         resp_text = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_SPARKLE_PARTY, "📖")} 𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐂𝐑𝐄𝐀𝐓𝐈𝐎𝐍 𝐖𝐀𝐋𝐊𝐓𝐇𝐑𝐎𝐔𝐆𝐇 {ce(E_SPARKLE_PARTY, "📖")}\n\n'
+            f'{ce(E_SHOOTING_STAR, "📖")} 𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐂𝐑𝐄𝐀𝐓𝐈𝐎𝐍 𝐖𝐀𝐋𝐊𝐓𝐇𝐑𝐎𝐔𝐆𝐇 {ce(E_SHOOTING_STAR, "📖")}\n\n'
             f'{ce(E_FOUR_STARS, "✨")} <b>Follow this detailed guide to ensure seamless identity verification:</b>\n\n'
             f'1. {ce(E_CHECK_BLUE, "✅")} 𝐀𝐂𝐂𝐄𝐒𝐒 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐏𝐎𝐑𝐓𝐀𝐋: <b>Open the official registration page using the secure link provided below.</b>\n\n'
             f'2. {ce(E_CHECK_BLUE, "✅")} 𝐄𝐍𝐓𝐄𝐑 𝐀𝐂𝐂𝐔𝐑𝐀𝐓𝐄 𝐃𝐄𝐓𝐀𝐈𝐋𝐒: <b>Input your real details matching your legal government ID to prevent verification issues.</b>\n\n'
@@ -1186,7 +1186,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1201,7 +1201,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_CROWN, "👤")} 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 & 𝐌𝐄𝐍𝐓𝐎𝐑𝐒𝐇𝐈𝐏: <b>Get private 1-on-1 guidance, customized session planning, and direct account support.</b>\n\n'
             f'{ce(E_CHECK_BLUE, "💡")} 𝐃𝐄𝐌𝐎 𝐏𝐑𝐀𝐂𝐓𝐈𝐂𝐄 & 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐓𝐑𝐀𝐏𝐒: <b>Refine strategies safely while avoiding revenge trading, greed, and market pitfalls.</b>\n\n'
             f'{ce(E_SOON_BADGE, "🔮")} 𝐅𝐔𝐓𝐔𝐑𝐄 𝐋𝐈𝐒𝐓 & 𝐀𝐃𝐕𝐀𝐍𝐂𝐄𝐃 𝐓𝐎𝐎𝐋𝐒: <b>Explore market session timings, OTC asset directories, and technical expiry strategies.</b>\n\n'
-            f'{ce(E_ARROW_CIRCLE, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐀𝐍𝐘 𝐎𝐏𝐓𝐈𝐎𝐍 𝐅𝐑𝐎𝐌 𝐓𝐇𝐄 𝐌𝐄𝐍𝐔 𝐁𝐄𝐋𝐎𝐖:'
+            f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐀𝐍𝐘 𝐎𝐏𝐓𝐈𝐎𝐍 𝐅𝐑𝐎𝐌 𝐓𝐇𝐄 𝐌𝐄𝐍𝐔 𝐁𝐄𝐋𝐎𝐖:'
         )
         kb = InlineKeyboardMarkup([
             [
@@ -1209,14 +1209,14 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒", "primary", E_CROWN, callback_data="personal_sessions"),
             ],
             [
-                btn("𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘", "danger", E_DIAMOND, callback_data="loss_recovery"),
-                btn("𝐎𝐓𝐂 𝐒𝐈𝐆𝐍𝐀𝐋𝐒", "primary", E_SHOOTING_STAR, callback_data="otc_live"),
+                btn("𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘", "danger", E_SHIELD_BADGE, callback_data="loss_recovery"),
+                btn("𝐎𝐓𝐂 𝐒𝐈𝐆𝐍𝐀𝐋𝐒", "primary", E_FIRE, callback_data="otc_live"),
             ],
             [
                 btn("𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒", "success", E_FOUR_STARS, callback_data="analysis_signals"),
                 btn("𝐅𝐔𝐓𝐔𝐑𝐄", "primary", E_SOON_BADGE, callback_data="future_signals"),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1237,7 +1237,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_BLUE, callback_data="verify_id_start"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1254,7 +1254,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'<b>Thank you for helping us track signal accuracy and improve community performance.</b>'
         )
         kb = InlineKeyboardMarkup([
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_ARROW_CIRCLE, callback_data="back_home_delete")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
         ])
         await context.bot.edit_message_text(feedback_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
@@ -1270,7 +1270,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{CHANNEL_LINK}\n\n'
             f'━━━━━━━━━━━━━━━━━━\n\n'
             f'{ce(E_LIGHTNING, "⚡")} <b>Stay Connected • Stay Informed</b>\n\n'
-            f'{ce(E_ARROW_CIRCLE, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍\n\n'
+            f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐃𝐄𝐒𝐈𝐑𝐄𝐃 𝐎𝐏𝐓𝐈𝐎𝐍\n\n'
             f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Trading involves financial risk. Signals are not guaranteed profits.</b>'
         )
         await context.bot.edit_message_text(welcome_text, chat_id=chat_id, message_id=message_id, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
