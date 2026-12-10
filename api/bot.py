@@ -106,7 +106,7 @@ E_SOON_BADGE = "5440621591387980068"
 E_SWIRL_BLUE = "5188481279963715781"
 E_CHECK_GREEN = "5206607081334906820"
 
-# Updated IDs from screenshots
+# Updated IDs
 E_BTN_OTC_BARS = "5231200819986047254"
 E_BTN_COMPOUND_BOLT = "5224607267797606837"
 E_BTN_SESSION_CAL = "5413879192267805083"
@@ -610,13 +610,13 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n'
             f'{ce(E_BOT_ICON, "🤖")} 𝐁𝐨𝐭 𝐍𝐚𝐦𝐞: {html.escape(str(BOT_NAME))}\n'
             f'{ce(E_CROWN, "👑")} 𝐁𝐫𝐚𝐧𝐝: 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑\n'
-            f'{ce(E_LOCK_BLUE, "🔐")} 𝐔𝐬𝐞𝐫 𝐈𝐃: <code>{user_id}</code>\n'
-            f'{ce(E_PEOPLE_GROUP, "👥")} 𝐔𝐬𝐞𝐫𝐧𝐚𝐦𝐞: {html.escape(str(username))}\n'
-            f'{ce(E_FOUR_STARS, "✨")} 𝐍𝐚𝐦𝐞: {html.escape(str(full_name))}\n'
+            f'{ce(E_LOCK_BLUE, "🆔")} 𝐔𝐬𝐞𝐫 𝐈𝐃: <code>{user_id}</code>\n'
+            f'{ce(E_PEOPLE_GROUP, "🕵🏻‍♂️")} 𝐔𝐬𝐞𝐫𝐧𝐚𝐦𝐞: {html.escape(str(username))}\n'
+            f'{ce(E_FOUR_STARS, "📛")} 𝐍𝐚𝐦𝐞: {html.escape(str(full_name))}\n'
             f'{ce(E_TARGET_RING, "📢")} 𝐂𝐡𝐚𝐧𝐧𝐞𝐥: {html.escape(str(channel_name))}\n'
             f'{count_label}: <b>#{count_val}</b>\n'
-            f'{ce(E_STOPWATCH, "⏱")} 𝐓𝐢𝐦𝐞: <b>{current_time}</b>\n'
-            f'{ce(E_LIGHTNING, "⚡")} 𝐒𝐨𝐮𝐫𝐜𝐞: <b>{html.escape(str(source_action))}</b>\n'
+            f'{ce(E_STOPWATCH, "🕐")} 𝐓𝐢𝐦𝐞: <b>{current_time}</b>\n'
+            f'{ce(E_LIGHTNING, "📱")} 𝐒𝐨𝐮𝐫𝐜𝐞: <b>{html.escape(str(source_action))}</b>\n'
             f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n'
             f'{ce(E_FIRE, "🔥")} 𝐁𝐨𝐭: {html.escape(str(BOT_USERNAME))} {ce(E_HEART_RED, "❤️")}'
         )
@@ -1141,7 +1141,7 @@ async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT
 
     text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-        f'{ce(E_SHIELD_BLUE, "🔐")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐓𝐀𝐑𝐆𝐄𝐓 𝐆𝐑𝐎𝐔𝐏 / 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 {ce(E_SHIELD_BLUE, "🔐")}\n\n'
+        f'{ce(E_TARGET_RING, "🎯")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐓𝐀𝐑𝐆𝐄𝐓 𝐆𝐑𝐎𝐔𝐏 / 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 {ce(E_SHIELD_BLUE, "🛡️")}\n\n'
         f'<b>Please select where you want to join after Trader ID verification:</b>'
     )
     kb = InlineKeyboardMarkup([
@@ -1234,20 +1234,20 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     verify_channel_msg = (
         f'{ce(E_CROWN, "👑")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓 {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_SIREN_RED, "🚨")} {ce(E_FOUR_STARS, "✨")} 𝐍𝐄𝐖 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃 𝐒𝐔𝐁𝐌𝐈𝐓𝐓𝐄𝐃 {ce(E_FOUR_STARS, "✨")} {ce(E_SIREN_RED, "🚨")}\n\n'
-        f'{ce(E_PEOPLE_GROUP, "👥")} 𝐍𝐚𝐦𝐞: <b>{html.escape(str(user.full_name))}</b>\n'
-        f'{ce(E_BOT_ICON, "🤖")} 𝐔𝐬𝐞𝐫𝐧𝐚𝐦𝐞: @{html.escape(str(user.username if user.username else "No Username"))}\n'
-        f'{ce(E_LOCK_BLUE, "🔐")} 𝐔𝐬𝐞𝐫 𝐈𝐃: <code>{user.id}</code>\n'
-        f'{ce(E_DOLLAR_GREEN, "💲")} 𝐓𝐫𝐚𝐝𝐞𝐫 𝐈𝐃: <code>{trader_id}</code>\n'
+        f'{ce(E_PEOPLE_GROUP, "👤")} 𝐍𝐚𝐦𝐞: <b>{html.escape(str(user.full_name))}</b>\n'
+        f'{ce(E_BOT_ICON, "🕵🏻‍♂️")} 𝐔𝐬𝐞𝐫𝐧𝐚𝐦𝐞: @{html.escape(str(user.username if user.username else "No Username"))}\n'
+        f'{ce(E_LOCK_BLUE, "🆔")} 𝐔𝐬𝐞𝐫 𝐈𝐃: <code>{user.id}</code>\n'
+        f'{ce(E_DOLLAR_GREEN, "🔢")} 𝐓𝐫𝐚𝐝𝐞𝐫 𝐈𝐃: <code>{trader_id}</code>\n'
         f'{ce(E_DIAMOND, "💎")} 𝐑𝐞𝐪𝐮𝐞𝐬𝐭𝐞𝐝 𝐀𝐜𝐜𝐞𝐬𝐬: <b>{html.escape(target_label)}</b>\n'
-        f'{ce(E_STOPWATCH, "⏱")} 𝐒𝐭𝐚𝐭𝐮𝐬: 𝐏𝐄𝐍𝐃𝐈𝐍𝐆 𝐑𝐄𝐕𝐈𝐄𝐖\n'
+        f'{ce(E_STOPWATCH, "⏳")} 𝐒𝐭𝐚𝐭𝐮𝐬: 𝐏𝐄𝐍𝐃𝐈𝐍𝐆 𝐑𝐄𝐕𝐈𝐄𝐖\n'
         f'{ce(E_CHECK_GREEN, "✅")} <b>Approve ({html.escape(target_label)}):</b> <code>/approve {user.id}</code>\n'
         f'{ce(E_WARN_TRIANGLE, "❌")} <b>Reject User:</b> <code>/reject {user.id}</code>\n\n'
         f'{ce(E_PIN_DOT, "👇")} <b>Click below to chat with user or open bot:</b>'
     )
 
     admin_kb = InlineKeyboardMarkup([
-        [btn("𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "success", E_CHAT_BUBBLE, url=f"tg://user?id={user.id}")],
-        [btn("𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "primary", E_BOT_ICON, url="https://t.me/MK_TRADER_OFFICIAL_BOT")],
+        [btn("💬 𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", E_CHAT_BUBBLE, url=f"tg://user?id={user.id}")],
+        [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url="https://t.me/MK_TRADER_OFFICIAL_BOT")],
     ])
 
     try:
@@ -1262,17 +1262,17 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
 
     user_success_text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-        f'{ce(E_FOUR_STARS, "✨")} ✦ 𝐕𝐄𝐑𝐈𝐅𝐈𝐂𝐀𝐓𝐈𝐎𝐍 𝐈𝐍 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒 ✦\n\n'
+        f'{ce(E_FOUR_STARS, "✨")} {ce(E_LIGHTNING, "⚡")} 𝐕𝐄𝐑𝐈𝐅𝐈𝐂𝐀𝐓𝐈𝐎𝐍 𝐈𝐍 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒 {ce(E_LIGHTNING, "⚡")} {ce(E_FOUR_STARS, "✨")}\n\n'
         f'<b>Your submission has been successfully received!</b>\n\n'
         f'{ce(E_DIAMOND, "💎")} 𝐒𝐔𝐁𝐌𝐈𝐒𝐒𝐈𝐎𝐍 𝐃𝐄𝐓𝐀𝐈𝐋𝐒\n\n'
-        f'{ce(E_SHOOTING_STAR, "🆔")} <b>Trader ID:</b> <code>{trader_id}</code>\n'
+        f'{ce(E_DOLLAR_GREEN, "💲")} <b>Trader ID:</b> <code>{trader_id}</code>\n'
         f'{ce(E_DIAMOND, "💎")} <b>Requested Access:</b> <b>{html.escape(target_label)}</b>\n'
         f'{ce(E_STOPWATCH, "⏱")} <b>Review Status:</b> 𝐏𝐄𝐍𝐃𝐈𝐍𝐆\n'
         f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Verification:</b> <b>Admin Review</b>\n\n'
         f'{ce(E_FOUR_STARS, "✨")} <b>Your details are now awaiting admin review. You will receive an update once the verification process is complete.</b>\n\n'
         f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐀𝐒𝐒𝐈𝐒𝐓𝐀𝐍𝐂𝐄?\n\n'
         f'<b>Want direct support from the owner? Tap the button below to get in touch!</b> {ce(E_CROWN, "👑")}\n\n'
-        f'{ce(E_STOPWATCH, "⏱")} 𝐖𝐀𝐈𝐓𝐈𝐍𝐆 𝐅𝐎𝐑 𝐑𝐄𝐕𝐈𝐄𝐖 {ce(E_SHIELD_BLUE, "🛡️")}'
+        f'{ce(E_SOON_BADGE, "🔜")} 𝐖𝐀𝐈𝐓𝐈𝐍𝐆 𝐅𝐎𝐑 𝐑𝐄𝐕𝐈𝐄𝐖 {ce(E_HEART_RED, "❤️")}'
     )
 
     user_kb = InlineKeyboardMarkup([
