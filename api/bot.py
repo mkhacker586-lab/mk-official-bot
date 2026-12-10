@@ -110,7 +110,7 @@ E_SOON_BADGE = "5440621591387980068"
 E_SWIRL_BLUE = "5188481279963715781"
 E_CHECK_GREEN = "5206607081334906820"
 
-# Updated IDs
+# Updated IDs from latest screenshots
 E_BTN_OTC_BARS = "5231200819986047254"
 E_BTN_SESSION_CAL = "5413879192267805083"
 E_BTN_RULES_PIN = "5397782960512444700"
@@ -131,7 +131,7 @@ E_DOLLAR_GREEN = "5409048419211682843"
 E_BELL_GOLD = "6264510702329797113"
 E_UP_TREND = "5449683594425410231"
 E_DOWN_TREND = "5447183459602669338"
-E_STOPWATCH = "5958272262745365730"
+E_STOPWATCH = "5440621591387980068"
 E_LIGHT_BULB = "5422439311196834318"
 E_SIREN_RED = "5395695537687123235"
 E_PEOPLE_GROUP = "5453957997418004470"
@@ -907,7 +907,6 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     target_info = ACCESS_TARGETS.get(access_key, ACCESS_TARGETS["vip"])
     set_trader_record(target_uid, "APPROVED", access_key)
 
-    # Matches 3rd image (1796940080211.jpeg) button styles & emojis
     link_rows = [
         [btn(btn_title, b_style, b_emoji, url=grp_url)]
         for btn_title, grp_url, b_style, b_emoji in target_info["links"]
@@ -1138,7 +1137,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
         logging.error(f"Channel forward handler error: {e}")
 
 
-# Trader ID Choice Menu (Matches 45818.jpg: ALL PREMIUM GROUPS red, M.K PREMIUM VIP green)
+# Trader ID Choice Menu
 async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -1345,11 +1344,12 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
 
         sig = analyze_market_setup("otc")
         acc = get_accuracy_summary()
+        bars_ico = ce(E_BTN_OTC_BARS, "📊")
 
         resp_text = (
             f'{ce(E_CROWN, "👑")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓 {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_FIRE, "📊")} 𝐎𝐓𝐂 𝐋𝐈𝐕𝐄 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐄𝐍𝐆𝐈𝐍𝐄 {ce(E_FIRE, "📊")}\n\n'
-            f'{ce(E_FOUR_STARS, "✨")} <b>Welcome to the professional OTC live trading hub. Here you receive high-accuracy real-time signals optimized for current market session.</b>\n\n'
+            f'{bars_ico} 𝐎𝐓𝐂 𝐋𝐈𝐕𝐄 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐄𝐍𝐆𝐈𝐍𝐄 {bars_ico}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} 𝐖𝐞𝐥𝐜𝐨𝐦𝐞 𝐭𝐨 𝐭𝐡𝐞 𝐩𝐫𝐨𝐟𝐞𝐬𝐬𝐢𝐨𝐧𝐚𝐥 𝐎𝐓𝐂 𝐥𝐢𝐯𝐞 𝐭𝐫𝐚𝐝𝐢𝐧𝐠 𝐡𝐮𝐛. 𝐇𝐞𝐫𝐞 𝐲𝐨𝐮 𝐫𝐞𝐜𝐞𝐢𝐯𝐞 𝐡𝐢𝐠𝐡-𝐚𝐜𝐜𝐮𝐫𝐚𝐜𝐲 𝐫𝐞𝐚𝐥-𝐭𝐢𝐦𝐞 𝐬𝐢𝐠𝐧𝐚𝐥𝐬 𝐨𝐩𝐭𝐢𝐦𝐢𝐳𝐞𝐝 𝐟𝐨𝐫 𝐜𝐮𝐫𝐫𝐞𝐧𝐭 𝐦𝐚𝐫𝐤𝐞𝐭 𝐬𝐞𝐬𝐬𝐢𝐨𝐧.\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐀𝐬𝐬𝐞𝐭: <b>{html.escape(sig["asset"])}</b>\n'
             f'{sig["badge_icon"]} 𝐃𝐢𝐫𝐞𝐜𝐭𝐢𝐨𝐧: <b>{sig["dir_label"]}</b> {sig["dir_icon"]}\n'
             f'{ce(E_STOPWATCH, "🕒")} 𝐄𝐧𝐭𝐫𝐲 𝐓𝐢𝐦𝐞: <b>{sig["entry_str"]} / 1 Minute Expiry</b>\n'
@@ -1389,7 +1389,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         resp_text = (
             f'{ce(E_CROWN, "👑")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓 {ce(E_CROWN, "👑")}\n\n'
             f'{ce(E_FOUR_STARS, "📈")} 𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐇𝐔𝐁 {ce(E_FOUR_STARS, "📈")}\n\n'
-            f'{ce(E_FOUR_STARS, "✨")} <b>Detailed technical and price action market analysis signals for digital options trading.</b>\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} 𝐃𝐞𝐭𝐚𝐢𝐥𝐞𝐝 𝐭𝐞𝐜𝐡𝐧𝐢𝐜𝐚𝐥 𝐚𝐧𝐝 𝐩𝐫𝐢𝐜𝐞 𝐚𝐜𝐭𝐢𝐨𝐧 𝐦𝐚𝐫𝐤𝐞𝐭 𝐚𝐧𝐚𝐥𝐲𝐬𝐢𝐬 𝐬𝐢𝐠𝐧𝐚𝐥𝐬 𝐟𝐨𝐫 𝐝𝐢𝐠𝐢𝐭𝐚𝐥 𝐨𝐩𝐭𝐢𝐨𝐧𝐬 𝐭𝐫𝐚𝐝𝐢𝐧𝐠.\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐀𝐬𝐬𝐞𝐭: <b>{html.escape(sig["asset"])}</b>\n'
             f'{sig["badge_icon"]} 𝐃𝐢𝐫𝐞𝐜𝐭𝐢𝐨𝐧: <b>{sig["dir_label"]}</b> {sig["dir_icon"]}\n'
             f'{ce(E_STOPWATCH, "🕒")} 𝐄𝐧𝐭𝐫𝐲: <b>{sig["entry_str"]} / 1 Minute Expiry</b>\n'
@@ -1756,10 +1756,10 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "session_timings":
-        tm_ico = ce(E_BEACON_RED, "🗓")
+        tm_ico = ce(E_STOPWATCH, "🕒")
         resp_text = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-            f'{tm_ico} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒 {tm_ico}\n\n'
+            f'{ce(E_BEACON_RED, "🗓")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒 {ce(E_BEACON_RED, "🗓")}\n\n'
             f'{ce(E_FOUR_STARS, "✨")} <b>Follow our official trading timeline to stay active and join every live setup on time:</b>\n\n'
             f'{ce(E_FOUR_STARS, "☀️")} 𝟏𝐒𝐓 — 𝐌𝐎𝐑𝐍𝐈𝐍𝐆 𝐏𝐔𝐁𝐋𝐈𝐂 𝐒𝐄𝐒𝐒𝐈𝐎𝐍\n'
             f'{tm_ico} 𝐓𝐈𝐌𝐄: <b>11:00 AM</b>\n<b>• Live Market Trends & Free Public Signals</b>\n\n'
