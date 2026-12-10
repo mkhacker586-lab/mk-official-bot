@@ -106,7 +106,7 @@ E_SOON_BADGE = "5440621591387980068"
 E_SWIRL_BLUE = "5188481279963715781"
 E_CHECK_GREEN = "5206607081334906820"
 
-# Updated IDs from screenshots & codex
+# Updated IDs from screenshots
 E_BTN_OTC_BARS = "5231200819986047254"
 E_BTN_COMPOUND_BOLT = "5224607267797606837"
 E_BTN_SESSION_CAL = "5413879192267805083"
@@ -555,7 +555,6 @@ def get_user_display_name(update: Update) -> str:
     return "Trader"
 
 
-# Exact original welcome post kept intact
 def build_welcome_message(user_display: str) -> str:
     safe_user = html.escape(user_display)
     return (
