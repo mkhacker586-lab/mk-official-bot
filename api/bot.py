@@ -1175,9 +1175,12 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
     elif data.endswith("_all"):
         access_key = "all"
     else:
-        access_key = context.user_data.get("selected_access_key", "vip")
+        access_key = "vip"
 
     context.user_data["selected_access_key"] = access_key
+    if query.from_user:
+        set_trader_record(query.from_user.id, "SELECTING", access_key)
+
     target_label = ACCESS_TARGETS[access_key]["label"]
 
     text = (
@@ -1204,8 +1207,10 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         return
 
     save_user_id(user.id)
-    access_key = context.user_data.get("selected_access_key", "vip")
-    target_label = ACCESS_TARGETS.get(access_key, ACCESS_TARGETS["vip"])["label"]
+    access_key = context.user_data.get("selected_access_key") or get_trader_access_key(user.id)
+    if access_key not in ACCESS_TARGETS:
+        access_key = "vip"
+    target_label = ACCESS_TARGETS[access_key]["label"]
     set_trader_record(user.id, "PENDING", access_key)
     trader_id = html.escape(text_input)
 
@@ -1235,7 +1240,8 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         f'{ce(E_DOLLAR_GREEN, "💲")} 𝐓𝐫𝐚𝐝𝐞𝐫 𝐈𝐃: <code>{trader_id}</code>\n'
         f'{ce(E_DIAMOND, "💎")} 𝐑𝐞𝐪𝐮𝐞𝐬𝐭𝐞𝐝 𝐀𝐜𝐜𝐞𝐬𝐬: <b>{html.escape(target_label)}</b>\n'
         f'{ce(E_SOON_BADGE, "⏳")} 𝐒𝐭𝐚𝐭𝐮𝐬: 𝐏𝐄𝐍𝐃𝐈𝐍𝐆 𝐑𝐄𝐕𝐈𝐄𝐖\n'
-        f'{ce(E_CHECK_GREEN, "✅")} <b>Quick Action:</b> <code>/approve {user.id}</code> | <code>/reject {user.id}</code>\n\n'
+        f'{ce(E_CHECK_GREEN, "✅")} <b>Approve ({html.escape(target_label)}):</b> <code>/approve {user.id}</code>\n'
+        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Reject User:</b> <code>/reject {user.id}</code>\n\n'
         f'{ce(E_PIN_DOT, "👇")} <b>Click below to chat with user or open bot:</b>'
     )
 
@@ -1266,7 +1272,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         f'{ce(E_FOUR_STARS, "✨")} <b>Your details are now awaiting admin review. You will receive an update once the verification process is complete.</b>\n\n'
         f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐀𝐒𝐒𝐈𝐒𝐓𝐀𝐍𝐂𝐄?\n\n'
         f'<b>Want direct support from the owner? Tap the button below to get in touch!</b> {ce(E_CROWN, "👑")}\n\n'
-        f'𝐖𝐀𝐈𝐓𝐈𝐍𝐆 𝐅𝐎𝐑 𝐑𝐄𝐕𝐈𝐄𝐖'
+        f'{ce(E_SOON_BADGE, "⏳")} 𝐖𝐀𝐈𝐓𝐈𝐍𝐆 𝐅𝐎𝐑 𝐑𝐄𝐕𝐈𝐄𝐖 {ce(E_SHIELD_BLUE, "🛡️")}'
     )
 
     user_kb = InlineKeyboardMarkup([
