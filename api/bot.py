@@ -7,7 +7,7 @@ import html
 import random
 import urllib.request
 from http.server import BaseHTTPRequestHandler
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, BotCommand
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application,
     ContextTypes,
@@ -115,14 +115,16 @@ USERS_SET_KEY = "mk_bot:users_set"
 WIN_COUNTER_KEY = "mk_bot:signal_wins"
 LOSS_COUNTER_KEY = "mk_bot:signal_losses"
 ALERTS_OPT_OUT_KEY = "mk_bot:alerts_off_users"
+VERIFIED_USERS_HASH_KEY = "mk_bot:verified_traders"
 
-# Fallback /tmp paths (only used when Upstash Redis env vars are not configured)
+# Fallback /tmp paths
 JOIN_COUNTER_FILE = "/tmp/join_counter_mk.txt"
 START_COUNTER_FILE = "/tmp/start_counter_mk.txt"
 USERS_DB_FILE = "/tmp/users_db_mk.json"
 WIN_COUNTER_FILE = "/tmp/win_counter_mk.txt"
 LOSS_COUNTER_FILE = "/tmp/loss_counter_mk.txt"
 ALERTS_OFF_FILE = "/tmp/alerts_off_mk.json"
+VERIFIED_USERS_FILE = "/tmp/verified_traders_mk.json"
 
 OTC_ASSETS = [
     "USD/PHP (OTC)",
@@ -306,6 +308,26 @@ def get_total_users() -> int:
     return len(get_all_users())
 
 
+def set_trader_status(user_id: int, status: str):
+    uid_str = str(int(user_id))
+    record = json.dumps({"status": status, "updated_at": datetime.datetime.utcnow().isoformat()})
+    if redis_enabled():
+        redis_cmd(["HSET", VERIFIED_USERS_HASH_KEY, uid_str, record])
+        return
+    try:
+        data = {}
+        if os.path.exists(VERIFIED_USERS_FILE):
+            with open(VERIFIED_USERS_FILE, "r") as f:
+                raw = f.read().strip()
+                if raw:
+                    data = json.loads(raw)
+        data[uid_str] = record
+        with open(VERIFIED_USERS_FILE, "w") as f:
+            f.write(json.dumps(data))
+    except Exception as e:
+        logging.error(f"Set trader status error: {e}")
+
+
 def is_alerts_enabled(user_id: int) -> bool:
     uid_str = str(int(user_id))
     if redis_enabled():
@@ -362,6 +384,22 @@ def get_accuracy_summary() -> dict:
     total = wins + losses
     win_rate = round((wins / total) * 100, 1) if total > 0 else 88.5
     return {"wins": wins, "losses": losses, "total": total, "win_rate": win_rate}
+
+
+def format_compounding_breakdown(base_amount: float, payout_pct: float) -> str:
+    mult = 1.0 + (payout_pct / 100.0)
+    s1 = round(base_amount * mult, 2)
+    s2 = round(s1 * mult, 2)
+    s3 = round(s2 * mult, 2)
+    safe_risk = round(base_amount * 0.03, 2)
+    return (
+        f'{ce(E_BTN_COMPOUND_BOLT, "⚡")} <b>3-Step Compounding (Base: <code>${base_amount:.2f}</code> @ <code>{payout_pct:.0f}%</code>):</b>\n'
+        f'<b>• Step 1:</b> <code>${base_amount:.2f}</code> ➔ Target: <code>${s1:.2f}</code>\n'
+        f'<b>• Step 2:</b> <code>${s1:.2f}</code> ➔ Target: <code>${s2:.2f}</code>\n'
+        f'<b>• Step 3:</b> <code>${s2:.2f}</code> ➔ Target: <code>${s3:.2f}</code> (Lock Profit & Stop)\n'
+        f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Suggested Safe Single-Trade Risk (~3%):</b> <code>${safe_risk:.2f}</code>\n'
+        f'{ce(E_TROPHY_CUP, "🏆")} <b>7-Day Challenge ($30 ➔ $500):</b> <b>Steady daily progression with max 2 consecutive losses stop-rule.</b>'
+    )
 
 
 def analyze_market_setup(mode: str = "otc") -> dict:
@@ -742,6 +780,156 @@ async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(contact_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Custom Compounding Command (/calc <amount> <payout>)
+async def calc_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user:
+        save_user_id(update.effective_user.id)
+
+    base_amt = 10.0
+    payout = 85.0
+    if context.args:
+        try:
+            base_amt = max(1.0, float(context.args[0]))
+        except Exception:
+            pass
+        if len(context.args) >= 2:
+            try:
+                payout = min(99.0, max(50.0, float(context.args[1])))
+            except Exception:
+                pass
+
+    text = (
+        f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+        f'{ce(E_DOLLAR_GREEN, "💲")} 𝐂𝐔𝐒𝐓𝐎𝐌 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆 𝐂𝐀𝐋𝐂𝐔𝐋𝐀𝐓𝐎𝐑 {ce(E_DOLLAR_GREEN, "💲")}\n\n'
+        + format_compounding_breakdown(base_amt, payout)
+        + f'\n\n<i>(Tip: Use <code>/calc 30 85</code> for $30 base at 85% payout)</i>'
+    )
+    kb = InlineKeyboardMarkup([
+        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+    ])
+    await update.message.reply_text(text, reply_markup=kb, parse_mode="HTML")
+
+
+# Admin Approve Trader ID Command (/approve <user_id>)
+async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if not user or user.id != ADMIN_USER_ID:
+        return
+    if not context.args or not context.args[0].isdigit():
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b> <code>/approve 123456789</code>',
+            parse_mode="HTML"
+        )
+        return
+
+    target_uid = int(context.args[0])
+    set_trader_status(target_uid, "APPROVED")
+    try:
+        msg = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Your Trader ID has been APPROVED by Admin!</b>\n'
+            f'{ce(E_DIAMOND, "💎")} <b>Welcome to M.K VIP access & trading sessions.</b>'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_DIAMOND, url=CHANNEL_LINK)],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.send_message(chat_id=target_uid, text=msg, reply_markup=kb, parse_mode="HTML")
+        await update.message.reply_text(
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Approved & notified user</b> <code>{target_uid}</code>',
+            parse_mode="HTML"
+        )
+    except Exception as e:
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Saved APPROVED for</b> <code>{target_uid}</code>, <b>but DM failed:</b> <code>{html.escape(str(e))}</code>',
+            parse_mode="HTML"
+        )
+
+
+# Admin Reject Trader ID Command (/reject <user_id> [reason])
+async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if not user or user.id != ADMIN_USER_ID:
+        return
+    if not context.args or not context.args[0].isdigit():
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b> <code>/reject 123456789 [reason]</code>',
+            parse_mode="HTML"
+        )
+        return
+
+    target_uid = int(context.args[0])
+    reason = html.escape(" ".join(context.args[1:]).strip() or "Please verify your Trader ID under our official link and submit again.")
+    set_trader_status(target_uid, "REJECTED")
+    try:
+        msg = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Trader ID Verification Update</b>\n'
+            f'<b>Status:</b> <b>NOT APPROVED</b>\n'
+            f'<b>Note:</b> <b>{reason}</b>'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
+        ])
+        await context.bot.send_message(chat_id=target_uid, text=msg, reply_markup=kb, parse_mode="HTML")
+        await update.message.reply_text(
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Rejected & notified user</b> <code>{target_uid}</code>',
+            parse_mode="HTML"
+        )
+    except Exception as e:
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Saved REJECTED for</b> <code>{target_uid}</code>, <b>but DM failed:</b> <code>{html.escape(str(e))}</code>',
+            parse_mode="HTML"
+        )
+
+
+# Admin Session Alert Command (/session_alert <session title>)
+async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if not user or user.id != ADMIN_USER_ID:
+        return
+
+    title = html.escape(" ".join(context.args).strip() if context.args else "Live Trading Session Starting Soon!")
+    pkt_now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
+    time_str = pkt_now.strftime("%I:%M %p PKT")
+
+    alert_text = (
+        f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+        f'{ce(E_BELL_GOLD, "🔔")} <b>SESSION ALERT ({time_str})</b>\n\n'
+        f'<b>{title}</b>\n'
+        f'<b>Get ready on time and follow strict risk management.</b>'
+    )
+    kb = InlineKeyboardMarkup([
+        [btn("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_DIAMOND, url=CHANNEL_LINK)],
+        [btn("𝐎𝐓𝐂 𝐋𝐢𝐯𝐞 𝐒𝐢𝐠𝐧𝐚𝐥𝐬", "primary", E_BTN_OTC_BARS, callback_data="otc_live")],
+    ])
+
+    users = list(get_all_users())
+    sent = 0
+    skipped_off = 0
+    failed = 0
+
+    for uid in users:
+        if not is_alerts_enabled(uid):
+            skipped_off += 1
+            continue
+        try:
+            await context.bot.send_message(chat_id=uid, text=alert_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+            sent += 1
+            await asyncio.sleep(0.02)
+        except Exception:
+            failed += 1
+
+    await update.message.reply_text(
+        f'{ce(E_CHECK_GREEN, "✅")} <b>Session Alert Dispatched!</b>\n\n'
+        f'{ce(E_SEND_PLANE, "📨")} <b>Sent (Alerts ON):</b> <code>{sent}</code>\n'
+        f'{ce(E_BELL_GOLD, "🔕")} <b>Skipped (Alerts OFF):</b> <code>{skipped_off}</code>\n'
+        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Failed:</b> <code>{failed}</code>',
+        parse_mode="HTML"
+    )
+
+
 # Admin Stats Command
 async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -885,6 +1073,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         return
 
     save_user_id(user.id)
+    set_trader_status(user.id, "PENDING")
     trader_id = html.escape(text_input)
 
     try:
@@ -911,7 +1100,8 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         f'{ce(E_BOT_ICON, "🤖")} 𝐔𝐬𝐞𝐫𝐧𝐚𝐦𝐞: @{html.escape(str(user.username if user.username else "No Username"))}\n'
         f'{ce(E_LOCK_BLUE, "🔐")} 𝐔𝐬𝐞𝐫 𝐈𝐃: <code>{user.id}</code>\n'
         f'{ce(E_DOLLAR_GREEN, "💲")} 𝐓𝐫𝐚𝐝𝐞𝐫 𝐈𝐃: <code>{trader_id}</code>\n'
-        f'{ce(E_SOON_BADGE, "⏳")} 𝐒𝐭𝐚𝐭𝐮𝐬: 𝐏𝐄𝐍𝐃𝐈𝐍𝐆 𝐑𝐄𝐕𝐈𝐄𝐖\n\n'
+        f'{ce(E_SOON_BADGE, "⏳")} 𝐒𝐭𝐚𝐭𝐮𝐬: 𝐏𝐄𝐍𝐃𝐈𝐍𝐆 𝐑𝐄𝐕𝐈𝐄𝐖\n'
+        f'{ce(E_CHECK_GREEN, "✅")} <b>Quick Action:</b> <code>/approve {user.id}</code> | <code>/reject {user.id}</code>\n\n'
         f'{ce(E_PIN_DOT, "👇")} <b>Click below to chat with user or open bot:</b>'
     )
 
@@ -1125,13 +1315,8 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
             f'{ce(E_DOLLAR_GREEN, "💲")} 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆 & $𝟑𝟎 ➔ $𝟓𝟎𝟎 𝐏𝐋𝐀𝐍 {ce(E_DOLLAR_GREEN, "💲")}\n\n'
             f'{ce(E_FOUR_STARS, "✨")} <b>Disciplined capital scaling guide for serious traders:</b>\n\n'
-            f'{ce(E_BTN_COMPOUND_BOLT, "⚡")} <b>Daily 3-Step Compounding (Example $10 Base, ~85% Payout):</b>\n'
-            f'<b>• Step 1:</b> <code>$10.00</code> ➔ Win Target: <code>$18.50</code>\n'
-            f'<b>• Step 2:</b> <code>$18.50</code> ➔ Win Target: <code>$34.22</code>\n'
-            f'<b>• Step 3:</b> <code>$34.22</code> ➔ Win Target: <code>$63.30</code> (Lock Profit & Stop)\n\n'
-            f'{ce(E_TROPHY_CUP, "🏆")} <b>7-Day Challenge ($30 ➔ $500):</b>\n'
-            f'<b>• Aim for steady daily growth (~48% average daily progression) with strict stop-loss after any 2 consecutive losses.</b>\n\n'
-            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Never force compounding if market volatility is choppy.</b>'
+            + format_compounding_breakdown(10.0, 85.0)
+            + f'\n\n<i>(Custom Amount: Send <code>/calc 30 85</code> anytime)</i>'
         )
         kb = InlineKeyboardMarkup([
             [
@@ -1615,6 +1800,10 @@ class handler(BaseHTTPRequestHandler):
                 application.add_handler(CommandHandler("signals", signals_command))
                 application.add_handler(CommandHandler("vip", vip_command))
                 application.add_handler(CommandHandler("contact", contact_command))
+                application.add_handler(CommandHandler("calc", calc_command))
+                application.add_handler(CommandHandler("approve", approve_command))
+                application.add_handler(CommandHandler("reject", reject_command))
+                application.add_handler(CommandHandler("session_alert", session_alert_command))
                 application.add_handler(CommandHandler("stats", stats_command))
                 application.add_handler(CommandHandler("broadcast", broadcast_command))
                 application.add_handler(CallbackQueryHandler(button_callback_handler))
