@@ -73,7 +73,7 @@ UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").rstrip("/"
 UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "")
 # ==========================================
 
-# Custom Emoji IDs
+# Custom Emoji IDs (Matched with 1796939353054.jpeg, 45809.jpg, 45807.jpg)
 E_CHECK_BLUE = "5208727996315220567"
 E_LIGHTNING = "5456140674028019486"
 E_SIREN_ALERT = "5314504236132747481"
@@ -89,7 +89,9 @@ E_SHIELD_BADGE = "5251203410396458957"
 E_LINK_CHAIN = "5271604874419647061"
 E_BEACON_RED = "5395695537687123235"
 E_MEDAL_RIBBON = "5440539497383087970"
-E_HEART_RED = "5967787685480239155"
+E_HEART_RED = "5337080053119336309"
+E_RAINBOW = "5989971676895383397"
+E_ROCKET_BLAST = "5188481279963715781"
 E_MOON_STARS = "5897659291967426441"
 E_FOUR_STARS = "5990073381720953601"
 E_DISCO_BALL = "6028306016653807599"
@@ -114,7 +116,7 @@ E_BTN_RULES_PIN = "5397782960512444700"
 E_BTN_DEL_CROSS = "5210952531676504517"
 E_BTN_AI_ROCKET = "5188481279963715781"
 
-E_START_CROWN = "6165794224810759701"
+E_START_CROWN = "5217822164362739968"
 E_START_MOON = "5897659291967426441"
 E_START_GLOBE = "5447410659077661506"
 E_START_TROPHY = "6267149259653518704"
@@ -122,7 +124,7 @@ E_START_STATS = "5231200819986047254"
 E_START_LINK = "6100657257605763582"
 E_START_BOLT = "5224607267797606837"
 E_START_DOWN = "6206354659003600828"
-E_START_SHIELD = "6114136544312824398"
+E_START_SHIELD = "5337080053119336309"
 
 E_DOLLAR_GREEN = "5409048419211682843"
 E_BELL_GOLD = "6264510702329797113"
@@ -671,7 +673,7 @@ def main_menu_keyboard():
         ],
         [
             btn("𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐑𝐔𝐋𝐄𝐒", "primary", E_BTN_RULES_PIN, callback_data="trading_rules"),
-            btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "success", E_TROPHY_CUP, callback_data="mk_premium_vip"),
+            btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "danger", E_TROPHY_CUP, callback_data="mk_premium_vip"),
         ],
         [
             btn("𝐃𝐀𝐈𝐋𝐘 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", "success", E_BTN_COMPOUND_BOLT, callback_data="daily_compounding"),
@@ -905,17 +907,17 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     set_trader_record(target_uid, "APPROVED", access_key)
 
     link_rows = [
-        [btn(btn_title, "success", E_DIAMOND, url=grp_url)]
+        [btn(btn_title, "primary", E_ROCKET_BLAST, url=grp_url)]
         for btn_title, grp_url in target_info["links"]
     ]
-    link_rows.append([btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")])
+    link_rows.append([btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "success", E_FOUR_STARS, callback_data="back_home")])
 
     try:
         msg = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
             f'{ce(E_CHECK_GREEN, "✅")} <b>Your Trader ID has been APPROVED by Admin!</b>\n'
             f'{ce(E_DIAMOND, "💎")} <b>Approved Access:</b> <b>{html.escape(target_info["label"])}</b>\n\n'
-            f'{ce(E_PIN_DOT, "👇")} <b>Tap below to join your requested group/channel:</b>'
+            f'{ce(E_START_DOWN, "⬇️")} <b>Tap below to join your requested group/channel:</b>'
         )
         await context.bot.send_message(
             chat_id=target_uid,
@@ -1146,7 +1148,7 @@ async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT
     )
     kb = InlineKeyboardMarkup([
         [btn("𝐀𝐋𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐆𝐑𝐎𝐔𝐏𝐒", "danger", E_CROWN, callback_data="verify_id_all")],
-        [btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "success", E_DIAMOND, callback_data="verify_id_vip")],
+        [btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "danger", E_DIAMOND, callback_data="verify_id_vip")],
         [btn("𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", "primary", E_BTN_COMPOUND_BOLT, callback_data="verify_id_compound")],
         [btn("𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", "success", E_TROPHY_CUP, callback_data="verify_id_tournament")],
         [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "danger", E_FOUR_STARS, callback_data="back_home")],
@@ -1262,13 +1264,13 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
 
     user_success_text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-        f'{ce(E_FOUR_STARS, "✨")} {ce(E_LIGHTNING, "⚡")} 𝐕𝐄𝐑𝐈𝐅𝐈𝐂𝐀𝐓𝐈𝐎𝐍 𝐈𝐍 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒 {ce(E_LIGHTNING, "⚡")} {ce(E_FOUR_STARS, "✨")}\n\n'
-        f'<b>Your submission has been successfully received!</b>\n\n'
+        f'{ce(E_RAINBOW, "🌈")} {ce(E_FOUR_STARS, "✨")} 𝐕𝐄𝐑𝐈𝐅𝐈𝐂𝐀𝐓𝐈𝐎𝐍 𝐈𝐍 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒 {ce(E_FOUR_STARS, "✨")} {ce(E_RAINBOW, "🌈")}\n\n'
+        f'{ce(E_ROCKET_BLAST, "🚀")} <b>Your submission has been successfully received!</b>\n\n'
         f'{ce(E_DIAMOND, "💎")} 𝐒𝐔𝐁𝐌𝐈𝐒𝐒𝐈𝐎𝐍 𝐃𝐄𝐓𝐀𝐈𝐋𝐒\n\n'
         f'{ce(E_DOLLAR_GREEN, "💲")} <b>Trader ID:</b> <code>{trader_id}</code>\n'
         f'{ce(E_DIAMOND, "💎")} <b>Requested Access:</b> <b>{html.escape(target_label)}</b>\n'
         f'{ce(E_STOPWATCH, "⏱")} <b>Review Status:</b> 𝐏𝐄𝐍𝐃𝐈𝐍𝐆\n'
-        f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Verification:</b> <b>Admin Review</b>\n\n'
+        f'{ce(E_HEART_RED, "❤️")} <b>Verification:</b> <b>Admin Review</b>\n\n'
         f'{ce(E_FOUR_STARS, "✨")} <b>Your details are now awaiting admin review. You will receive an update once the verification process is complete.</b>\n\n'
         f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐀𝐒𝐒𝐈𝐒𝐓𝐀𝐍𝐂𝐄?\n\n'
         f'<b>Want direct support from the owner? Tap the button below to get in touch!</b> {ce(E_CROWN, "👑")}\n\n'
@@ -1636,7 +1638,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_vip"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "danger", E_CHECK_GREEN, callback_data="verify_id_vip"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1682,7 +1684,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_vip"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "danger", E_CHECK_GREEN, callback_data="verify_id_vip"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
