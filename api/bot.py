@@ -45,25 +45,30 @@ VIP_GROUP_LINK = "https://t.me/+sNwS3c-9Uqg4NTlk"
 COMPOUND_GROUP_LINK = "https://t.me/+_IJyr3uY2xU5ZTFk"
 TOURNAMENT_GROUP_LINK = "https://t.me/+tYB-2hP6JBRmZDc0"
 
+E_DIAMOND = "5427168083074628963"
+E_BTN_COMPOUND_BOLT = "5224607267797606837"
+E_TROPHY_CUP = "6267149259653518704"
+E_FOUR_STARS = "5990073381720953601"
+
 ACCESS_TARGETS = {
     "vip": {
         "label": "𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏",
-        "links": [("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", VIP_GROUP_LINK)],
+        "links": [("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", VIP_GROUP_LINK, "danger", E_DIAMOND)],
     },
     "compound": {
         "label": "𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆",
-        "links": [("𝐉𝐎𝐈𝐍 𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", COMPOUND_GROUP_LINK)],
+        "links": [("𝐉𝐎𝐈𝐍 𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", COMPOUND_GROUP_LINK, "primary", E_BTN_COMPOUND_BOLT)],
     },
     "tournament": {
         "label": "𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄",
-        "links": [("𝐉𝐎𝐈𝐍 𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", TOURNAMENT_GROUP_LINK)],
+        "links": [("𝐉𝐎𝐈𝐍 𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", TOURNAMENT_GROUP_LINK, "success", E_TROPHY_CUP)],
     },
     "all": {
         "label": "𝐀𝐋𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐆𝐑𝐎𝐔𝐏𝐒",
         "links": [
-            ("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", VIP_GROUP_LINK),
-            ("𝐉𝐎𝐈𝐍 𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", COMPOUND_GROUP_LINK),
-            ("𝐉𝐎𝐈𝐍 𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", TOURNAMENT_GROUP_LINK),
+            ("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", VIP_GROUP_LINK, "danger", E_DIAMOND),
+            ("𝐉𝐎𝐈𝐍 𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", COMPOUND_GROUP_LINK, "primary", E_BTN_COMPOUND_BOLT),
+            ("𝐉𝐎𝐈𝐍 𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", TOURNAMENT_GROUP_LINK, "success", E_TROPHY_CUP),
         ],
     },
 }
@@ -73,7 +78,7 @@ UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").rstrip("/"
 UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "")
 # ==========================================
 
-# Custom Emoji IDs (Matched with 1796939353054.jpeg, 45809.jpg, 45807.jpg)
+# Custom Emoji IDs
 E_CHECK_BLUE = "5208727996315220567"
 E_LIGHTNING = "5456140674028019486"
 E_SIREN_ALERT = "5314504236132747481"
@@ -81,7 +86,6 @@ E_WARN_TRIANGLE = "5420323339723881652"
 E_CHAT_BUBBLE = "5443038326535759644"
 E_FIRE = "5424972470023104089"
 E_TARGET_RING = "5424818078833715060"
-E_DIAMOND = "5427168083074628963"
 E_CROWN = "5217822164362739968"
 E_SHIELD_BLUE = "5337080053119336309"
 E_PIN_DOT = "5406745015365943482"
@@ -93,10 +97,8 @@ E_HEART_RED = "5337080053119336309"
 E_RAINBOW = "5989971676895383397"
 E_ROCKET_BLAST = "5188481279963715781"
 E_MOON_STARS = "5897659291967426441"
-E_FOUR_STARS = "5990073381720953601"
 E_DISCO_BALL = "6028306016653807599"
 E_CONFETTI_CONE = "5989848973974704652"
-E_TROPHY_CUP = "6267149259653518704"
 E_PARTY_POPPER = "5042200814190330758"
 E_DRINK_TOAST = "5039790268090418048"
 E_GIFT_BOX = "5039850573726221609"
@@ -110,7 +112,6 @@ E_CHECK_GREEN = "5206607081334906820"
 
 # Updated IDs
 E_BTN_OTC_BARS = "5231200819986047254"
-E_BTN_COMPOUND_BOLT = "5224607267797606837"
 E_BTN_SESSION_CAL = "5413879192267805083"
 E_BTN_RULES_PIN = "5397782960512444700"
 E_BTN_DEL_CROSS = "5210952531676504517"
@@ -906,11 +907,12 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     target_info = ACCESS_TARGETS.get(access_key, ACCESS_TARGETS["vip"])
     set_trader_record(target_uid, "APPROVED", access_key)
 
+    # Matches 3rd image (1796940080211.jpeg) button styles & emojis
     link_rows = [
-        [btn(btn_title, "primary", E_ROCKET_BLAST, url=grp_url)]
-        for btn_title, grp_url in target_info["links"]
+        [btn(btn_title, b_style, b_emoji, url=grp_url)]
+        for btn_title, grp_url, b_style, b_emoji in target_info["links"]
     ]
-    link_rows.append([btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "success", E_FOUR_STARS, callback_data="back_home")])
+    link_rows.append([btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "danger", E_FOUR_STARS, callback_data="back_home")])
 
     try:
         msg = (
@@ -1136,7 +1138,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
         logging.error(f"Channel forward handler error: {e}")
 
 
-# Trader ID Choice Menu (from Dashboard VERIFY TRADER ID)
+# Trader ID Choice Menu (Matches 45818.jpg: ALL PREMIUM GROUPS red, M.K PREMIUM VIP green)
 async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -1148,7 +1150,7 @@ async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT
     )
     kb = InlineKeyboardMarkup([
         [btn("𝐀𝐋𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐆𝐑𝐎𝐔𝐏𝐒", "danger", E_CROWN, callback_data="verify_id_all")],
-        [btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "danger", E_DIAMOND, callback_data="verify_id_vip")],
+        [btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "success", E_DIAMOND, callback_data="verify_id_vip")],
         [btn("𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", "primary", E_BTN_COMPOUND_BOLT, callback_data="verify_id_compound")],
         [btn("𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", "success", E_TROPHY_CUP, callback_data="verify_id_tournament")],
         [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "danger", E_FOUR_STARS, callback_data="back_home")],
@@ -1638,7 +1640,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "danger", E_CHECK_GREEN, callback_data="verify_id_vip"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "success", E_CHECK_GREEN, callback_data="verify_id_vip"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1684,7 +1686,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "danger", E_CHECK_GREEN, callback_data="verify_id_vip"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "success", E_CHECK_GREEN, callback_data="verify_id_vip"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
