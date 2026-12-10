@@ -40,6 +40,34 @@ QUOTEX_LINK = "https://broker-qx.pro/?lid=2428520"
 ADMIN_USERNAME = "https://t.me/MK_TRADER586"
 ADMIN_USER_ID = 7588675873
 
+# Requested Access Channel Links
+VIP_GROUP_LINK = "https://t.me/+sNwS3c-9Uqg4NTlk"
+COMPOUND_GROUP_LINK = "https://t.me/+_IJyr3uY2xU5ZTFk"
+TOURNAMENT_GROUP_LINK = "https://t.me/+tYB-2hP6JBRmZDc0"
+
+ACCESS_TARGETS = {
+    "vip": {
+        "label": "𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏",
+        "links": [("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", VIP_GROUP_LINK)],
+    },
+    "compound": {
+        "label": "𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆",
+        "links": [("𝐉𝐎𝐈𝐍 𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", COMPOUND_GROUP_LINK)],
+    },
+    "tournament": {
+        "label": "𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄",
+        "links": [("𝐉𝐎𝐈𝐍 𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", TOURNAMENT_GROUP_LINK)],
+    },
+    "all": {
+        "label": "𝐀𝐋𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐆𝐑𝐎𝐔𝐏𝐒",
+        "links": [
+            ("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", VIP_GROUP_LINK),
+            ("𝐉𝐎𝐈𝐍 𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", COMPOUND_GROUP_LINK),
+            ("𝐉𝐎𝐈𝐍 𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", TOURNAMENT_GROUP_LINK),
+        ],
+    },
+}
+
 # Upstash Redis Settings (Vercel Environment Variables mein set karein)
 UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").rstrip("/")
 UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "")
@@ -308,12 +336,38 @@ def get_total_users() -> int:
     return len(get_all_users())
 
 
-def set_trader_status(user_id: int, status: str):
+def set_trader_record(user_id: int, status: str, access_key: str = None):
     uid_str = str(int(user_id))
-    record = json.dumps({"status": status, "updated_at": datetime.datetime.utcnow().isoformat()})
+    existing_key = access_key
+    raw_existing = None
+
     if redis_enabled():
-        redis_cmd(["HSET", VERIFIED_USERS_HASH_KEY, uid_str, record])
+        raw_existing = redis_cmd(["HGET", VERIFIED_USERS_HASH_KEY, uid_str])
+    elif os.path.exists(VERIFIED_USERS_FILE):
+        try:
+            with open(VERIFIED_USERS_FILE, "r") as f:
+                d = json.loads(f.read() or "{}")
+                raw_existing = d.get(uid_str)
+        except Exception:
+            raw_existing = None
+
+    if not existing_key and raw_existing:
+        try:
+            prev = json.loads(raw_existing) if isinstance(raw_existing, str) else raw_existing
+            existing_key = prev.get("access_key")
+        except Exception:
+            existing_key = None
+
+    payload = json.dumps({
+        "status": status,
+        "access_key": existing_key or "vip",
+        "updated_at": datetime.datetime.utcnow().isoformat(),
+    })
+
+    if redis_enabled():
+        redis_cmd(["HSET", VERIFIED_USERS_HASH_KEY, uid_str, payload])
         return
+
     try:
         data = {}
         if os.path.exists(VERIFIED_USERS_FILE):
@@ -321,11 +375,35 @@ def set_trader_status(user_id: int, status: str):
                 raw = f.read().strip()
                 if raw:
                     data = json.loads(raw)
-        data[uid_str] = record
+        data[uid_str] = payload
         with open(VERIFIED_USERS_FILE, "w") as f:
             f.write(json.dumps(data))
     except Exception as e:
-        logging.error(f"Set trader status error: {e}")
+        logging.error(f"Set trader record error: {e}")
+
+
+def get_trader_access_key(user_id: int) -> str:
+    uid_str = str(int(user_id))
+    raw_val = None
+    if redis_enabled():
+        raw_val = redis_cmd(["HGET", VERIFIED_USERS_HASH_KEY, uid_str])
+    elif os.path.exists(VERIFIED_USERS_FILE):
+        try:
+            with open(VERIFIED_USERS_FILE, "r") as f:
+                d = json.loads(f.read() or "{}")
+                raw_val = d.get(uid_str)
+        except Exception:
+            raw_val = None
+
+    if raw_val:
+        try:
+            parsed = json.loads(raw_val) if isinstance(raw_val, str) else raw_val
+            k = parsed.get("access_key")
+            if k in ACCESS_TARGETS:
+                return k
+        except Exception:
+            pass
+    return "vip"
 
 
 def is_alerts_enabled(user_id: int) -> bool:
@@ -619,7 +697,7 @@ def main_menu_keyboard():
             btn("𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎", "success", E_BTN_AI_ROCKET, callback_data="ai_signals_pro"),
         ],
         [
-            btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+            btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
         ],
         [
             btn("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_DIAMOND, url=CHANNEL_LINK),
@@ -754,7 +832,7 @@ async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     kb = InlineKeyboardMarkup([
         [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
-        [btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start")],
+        [btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_vip")],
         [btn("𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "primary", E_DIAMOND, callback_data="vip_joining")],
         [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
         [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -823,20 +901,32 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     target_uid = int(context.args[0])
-    set_trader_status(target_uid, "APPROVED")
+    access_key = get_trader_access_key(target_uid)
+    target_info = ACCESS_TARGETS.get(access_key, ACCESS_TARGETS["vip"])
+    set_trader_record(target_uid, "APPROVED", access_key)
+
+    link_rows = [
+        [btn(btn_title, "success", E_DIAMOND, url=grp_url)]
+        for btn_title, grp_url in target_info["links"]
+    ]
+    link_rows.append([btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")])
+
     try:
         msg = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
             f'{ce(E_CHECK_GREEN, "✅")} <b>Your Trader ID has been APPROVED by Admin!</b>\n'
-            f'{ce(E_DIAMOND, "💎")} <b>Welcome to M.K VIP access & trading sessions.</b>'
+            f'{ce(E_DIAMOND, "💎")} <b>Approved Access:</b> <b>{html.escape(target_info["label"])}</b>\n\n'
+            f'{ce(E_PIN_DOT, "👇")} <b>Tap below to join your requested group/channel:</b>'
         )
-        kb = InlineKeyboardMarkup([
-            [btn("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_DIAMOND, url=CHANNEL_LINK)],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
-        ])
-        await context.bot.send_message(chat_id=target_uid, text=msg, reply_markup=kb, parse_mode="HTML")
+        await context.bot.send_message(
+            chat_id=target_uid,
+            text=msg,
+            reply_markup=InlineKeyboardMarkup(link_rows),
+            parse_mode="HTML",
+            disable_web_page_preview=True
+        )
         await update.message.reply_text(
-            f'{ce(E_CHECK_GREEN, "✅")} <b>Approved & notified user</b> <code>{target_uid}</code>',
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Approved & sent link(s) for</b> <b>{html.escape(target_info["label"])}</b> <b>to user</b> <code>{target_uid}</code>',
             parse_mode="HTML"
         )
     except Exception as e:
@@ -860,7 +950,7 @@ async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     target_uid = int(context.args[0])
     reason = html.escape(" ".join(context.args[1:]).strip() or "Please verify your Trader ID under our official link and submit again.")
-    set_trader_status(target_uid, "REJECTED")
+    set_trader_record(target_uid, "REJECTED")
     try:
         msg = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
@@ -1045,14 +1135,56 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
         logging.error(f"Channel forward handler error: {e}")
 
 
-# Trader ID Verification Flow via Button
-async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+# Trader ID Choice Menu (from Dashboard VERIFY TRADER ID)
+async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
     text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+        f'{ce(E_SHIELD_BLUE, "🔐")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐓𝐀𝐑𝐆𝐄𝐓 𝐆𝐑𝐎𝐔𝐏 / 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 {ce(E_SHIELD_BLUE, "🔐")}\n\n'
+        f'<b>Please select where you want to join after Trader ID verification:</b>'
+    )
+    kb = InlineKeyboardMarkup([
+        [btn("𝐀𝐋𝐋 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐆𝐑𝐎𝐔𝐏𝐒", "success", E_CROWN, callback_data="verify_id_all")],
+        [btn("𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "primary", E_DIAMOND, callback_data="verify_id_vip")],
+        [btn("𝐃𝐀𝐈𝐋𝐘 𝟑 𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", "success", E_BTN_COMPOUND_BOLT, callback_data="verify_id_compound")],
+        [btn("𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", "primary", E_TROPHY_CUP, callback_data="verify_id_tournament")],
+        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+    ])
+    await context.bot.edit_message_text(
+        text=text,
+        chat_id=query.message.chat.id,
+        message_id=query.message.message_id,
+        reply_markup=kb,
+        parse_mode="HTML"
+    )
+
+
+# Trader ID Verification Flow via Specific Target Button
+async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    data = query.data or ""
+    if data.endswith("_vip"):
+        access_key = "vip"
+    elif data.endswith("_compound"):
+        access_key = "compound"
+    elif data.endswith("_tournament"):
+        access_key = "tournament"
+    elif data.endswith("_all"):
+        access_key = "all"
+    else:
+        access_key = context.user_data.get("selected_access_key", "vip")
+
+    context.user_data["selected_access_key"] = access_key
+    target_label = ACCESS_TARGETS[access_key]["label"]
+
+    text = (
+        f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_SHIELD_BLUE, "🔐")} 𝐕𝐄𝐑𝐈𝐅𝐘 𝐘𝐎𝐔𝐑 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃 {ce(E_SHIELD_BLUE, "🔐")}\n\n'
+        f'{ce(E_DIAMOND, "💎")} <b>Selected Access:</b> <b>{html.escape(target_label)}</b>\n\n'
         f'<b>Please reply to this message with your 8-digit Quotex Trader ID.</b>\n\n'
         f'<i>(Example: <code>12345678</code>)</i>'
     )
@@ -1073,7 +1205,9 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         return
 
     save_user_id(user.id)
-    set_trader_status(user.id, "PENDING")
+    access_key = context.user_data.get("selected_access_key", "vip")
+    target_label = ACCESS_TARGETS.get(access_key, ACCESS_TARGETS["vip"])["label"]
+    set_trader_record(user.id, "PENDING", access_key)
     trader_id = html.escape(text_input)
 
     try:
@@ -1100,6 +1234,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         f'{ce(E_BOT_ICON, "🤖")} 𝐔𝐬𝐞𝐫𝐧𝐚𝐦𝐞: @{html.escape(str(user.username if user.username else "No Username"))}\n'
         f'{ce(E_LOCK_BLUE, "🔐")} 𝐔𝐬𝐞𝐫 𝐈𝐃: <code>{user.id}</code>\n'
         f'{ce(E_DOLLAR_GREEN, "💲")} 𝐓𝐫𝐚𝐝𝐞𝐫 𝐈𝐃: <code>{trader_id}</code>\n'
+        f'{ce(E_DIAMOND, "💎")} 𝐑𝐞𝐪𝐮𝐞𝐬𝐭𝐞𝐝 𝐀𝐜𝐜𝐞𝐬𝐬: <b>{html.escape(target_label)}</b>\n'
         f'{ce(E_SOON_BADGE, "⏳")} 𝐒𝐭𝐚𝐭𝐮𝐬: 𝐏𝐄𝐍𝐃𝐈𝐍𝐆 𝐑𝐄𝐕𝐈𝐄𝐖\n'
         f'{ce(E_CHECK_GREEN, "✅")} <b>Quick Action:</b> <code>/approve {user.id}</code> | <code>/reject {user.id}</code>\n\n'
         f'{ce(E_PIN_DOT, "👇")} <b>Click below to chat with user or open bot:</b>'
@@ -1126,6 +1261,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         f'<b>Your submission has been successfully received!</b>\n\n'
         f'{ce(E_DIAMOND, "💎")} 𝐒𝐔𝐁𝐌𝐈𝐒𝐒𝐈𝐎𝐍 𝐃𝐄𝐓𝐀𝐈𝐋𝐒\n\n'
         f'{ce(E_SHOOTING_STAR, "🆔")} <b>Trader ID:</b> <code>{trader_id}</code>\n'
+        f'{ce(E_DIAMOND, "💎")} <b>Requested Access:</b> <b>{html.escape(target_label)}</b>\n'
         f'{ce(E_SOON_BADGE, "⏳")} <b>Review Status:</b> 𝐏𝐄𝐍𝐃𝐈𝐍𝐆\n'
         f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Verification:</b> <b>Admin Review</b>\n\n'
         f'{ce(E_FOUR_STARS, "✨")} <b>Your details are now awaiting admin review. You will receive an update once the verification process is complete.</b>\n\n'
@@ -1423,7 +1559,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐅𝐎𝐑 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CHAT_BUBBLE, url=ADMIN_USERNAME)],
@@ -1447,7 +1583,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1470,7 +1606,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1495,7 +1631,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_vip"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1541,7 +1677,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_vip"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1572,7 +1708,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_compound"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1603,7 +1739,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_tournament"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1657,7 +1793,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐇𝐎𝐖 𝐓𝐎 𝐉𝐎𝐈𝐍 𝐕𝐈𝐏", "primary", E_DIAMOND, callback_data="vip_joining")],
@@ -1680,7 +1816,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1731,7 +1867,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_start"),
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_tournament"),
                 btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -1784,8 +1920,10 @@ class handler(BaseHTTPRequestHandler):
 
                 conv_handler = ConversationHandler(
                     entry_points=[
-                        CallbackQueryHandler(verify_id_start_handler, pattern="^verify_id_start$"),
-                        CallbackQueryHandler(button_callback_handler, pattern="^vip_joining$"),
+                        CallbackQueryHandler(
+                            verify_id_start_handler,
+                            pattern="^verify_id_(vip|compound|tournament|all)$"
+                        ),
                     ],
                     states={
                         WAITING_FOR_TRADER_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_trader_id_handler)]
@@ -1806,6 +1944,7 @@ class handler(BaseHTTPRequestHandler):
                 application.add_handler(CommandHandler("session_alert", session_alert_command))
                 application.add_handler(CommandHandler("stats", stats_command))
                 application.add_handler(CommandHandler("broadcast", broadcast_command))
+                application.add_handler(CallbackQueryHandler(verify_id_choose_handler, pattern="^verify_id_choose$"))
                 application.add_handler(CallbackQueryHandler(button_callback_handler))
                 application.add_handler(
                     MessageHandler(
