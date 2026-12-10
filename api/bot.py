@@ -905,10 +905,10 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     set_trader_record(target_uid, "APPROVED", access_key)
 
     link_rows = [
-        [btn(btn_title, "primary", E_FIRE, url=grp_url)]
+        [btn(btn_title, "success", E_DIAMOND, url=grp_url)]
         for btn_title, grp_url in target_info["links"]
     ]
-    link_rows.append([btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "success", E_FOUR_STARS, callback_data="back_home")])
+    link_rows.append([btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")])
 
     try:
         msg = (
@@ -1141,7 +1141,7 @@ async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT
 
     text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-        f'{ce(E_TARGET_RING, "🎯")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐓𝐀𝐑𝐆𝐄𝐓 𝐆𝐑𝐎𝐔𝐏 / 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 {ce(E_SHIELD_BLUE, "🛡️")}\n\n'
+        f'{ce(E_TARGET_RING, "🎯")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐓𝐀𝐑𝐆𝐄𝐓 𝐆𝐑𝐎𝐔𝐏 / 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 {ce(E_HEART_RED, "❤️")}\n\n'
         f'<b>Please select where you want to join after Trader ID verification:</b>'
     )
     kb = InlineKeyboardMarkup([
