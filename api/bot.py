@@ -6,7 +6,6 @@ import json
 import html
 import random
 import urllib.request
-import urllib.parse
 from http.server import BaseHTTPRequestHandler
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -42,6 +41,7 @@ QUOTEX_LINK = "https://broker-qx.pro/?lid=2428520"
 ADMIN_USERNAME = "https://t.me/MK_TRADER586"
 ADMIN_USER_ID = 7588675873
 
+# Requested Access Channel Links
 VIP_GROUP_LINK = "https://t.me/+sNwS3c-9Uqg4NTlk"
 COMPOUND_GROUP_LINK = "https://t.me/+_IJyr3uY2xU5ZTFk"
 TOURNAMENT_GROUP_LINK = "https://t.me/+tYB-2hP6JBRmZDc0"
@@ -74,11 +74,13 @@ ACCESS_TARGETS = {
     },
 }
 
-UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().strip("[]\"'").strip().rstrip("/")
-UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip().strip("[]\"'").strip()
+# Upstash Redis Settings (Vercel Environment Variables mein set karein)
+UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
+UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
 LAST_REDIS_ERROR = ""
 # ==========================================
 
+# Custom Emoji IDs
 E_CHECK_BLUE = "5208727996315220567"
 E_LIGHTNING = "5456140674028019486"
 E_SIREN_ALERT = "5314504236132747481"
@@ -110,6 +112,7 @@ E_SOON_BADGE = "5440621591387980068"
 E_SWIRL_BLUE = "5188481279963715781"
 E_CHECK_GREEN = "5206607081334906820"
 
+# Updated IDs from latest screenshots
 E_BTN_OTC_BARS = "5231200819986047254"
 E_BTN_SESSION_CAL = "5413879192267805083"
 E_BTN_RULES_PIN = "5397782960512444700"
@@ -147,6 +150,7 @@ LOSS_COUNTER_KEY = "mk_bot:signal_losses"
 ALERTS_OPT_OUT_KEY = "mk_bot:alerts_off_users"
 VERIFIED_USERS_HASH_KEY = "mk_bot:verified_traders"
 
+# Fallback /tmp paths
 JOIN_COUNTER_FILE = "/tmp/join_counter_mk.txt"
 START_COUNTER_FILE = "/tmp/start_counter_mk.txt"
 USERS_DB_FILE = "/tmp/users_db_mk.json"
@@ -156,13 +160,24 @@ ALERTS_OFF_FILE = "/tmp/alerts_off_mk.json"
 VERIFIED_USERS_FILE = "/tmp/verified_traders_mk.json"
 
 OTC_ASSETS = [
-    "USD/PHP (OTC)", "GBP/USD (OTC)", "USD/BDT (OTC)",
-    "AUD/CAD (OTC)", "EUR/USD (OTC)", "USD/JPY (OTC)", "NZD/USD (OTC)",
+    "USD/PHP (OTC)",
+    "GBP/USD (OTC)",
+    "USD/BDT (OTC)",
+    "AUD/CAD (OTC)",
+    "EUR/USD (OTC)",
+    "USD/JPY (OTC)",
+    "NZD/USD (OTC)",
 ]
+
 LIVE_ASSETS = [
-    "EUR/USD (Live Market)", "GBP/USD (Live Market)", "EUR/JPY (Live Market)",
-    "USD/CHF (Live Market)", "AUD/USD (Live Market)", "EUR/GBP (Live Market)",
+    "EUR/USD (Live Market)",
+    "GBP/USD (Live Market)",
+    "EUR/JPY (Live Market)",
+    "USD/CHF (Live Market)",
+    "AUD/USD (Live Market)",
+    "EUR/GBP (Live Market)",
 ]
+
 FUTURE_ASSETS_POOL = [
     ("GBP/USD (OTC)", "UP (CALL)", "RSI Oversold + Support Bounce"),
     ("EUR/JPY", "DOWN (PUT)", "EMA Rejection + Bearish Engulfing"),
@@ -186,9 +201,11 @@ def redis_cmd(args: list):
     if not redis_enabled():
         LAST_REDIS_ERROR = "Missing UPSTASH_REDIS_REST_URL or UPSTASH_REDIS_REST_TOKEN"
         return None
+    url = UPSTASH_REDIS_REST_URL
+    payload = json.dumps(args).encode("utf-8")
     req = urllib.request.Request(
-        UPSTASH_REDIS_REST_URL,
-        data=json.dumps(args).encode("utf-8"),
+        url,
+        data=payload,
         headers={
             "Authorization": f"Bearer {UPSTASH_REDIS_REST_TOKEN}",
             "Content-Type": "application/json",
@@ -200,11 +217,13 @@ def redis_cmd(args: list):
             data = json.loads(resp.read().decode("utf-8"))
             if "error" in data and data["error"]:
                 LAST_REDIS_ERROR = str(data["error"])
+                logging.error(f"Upstash Redis error: {data['error']}")
                 return None
             LAST_REDIS_ERROR = ""
             return data.get("result")
     except Exception as e:
         LAST_REDIS_ERROR = str(e)
+        logging.error(f"Upstash Redis request error: {e}")
         return None
 
 
@@ -238,6 +257,7 @@ def get_next_count(key_or_file: str) -> int:
         if res is not None:
             return int(res)
         return 1
+
     try:
         count = 1
         if os.path.exists(file_path):
@@ -248,7 +268,8 @@ def get_next_count(key_or_file: str) -> int:
         with open(file_path, "w") as f:
             f.write(str(count))
         return count
-    except Exception:
+    except Exception as e:
+        logging.error(f"Counter error: {e}")
         return 1
 
 
@@ -259,14 +280,15 @@ def get_current_count(key_or_file: str) -> int:
         if res is not None and str(res).isdigit():
             return int(res)
         return 0
+
     try:
         if os.path.exists(file_path):
             with open(file_path, "r") as f:
                 content = f.read().strip()
                 if content.isdigit():
                     return int(content)
-    except Exception:
-        pass
+    except Exception as e:
+        logging.error(f"Get counter error: {e}")
     return 0
 
 
@@ -275,6 +297,7 @@ def save_user_id(user_id: int):
     if redis_enabled():
         redis_cmd(["SADD", USERS_SET_KEY, str(uid)])
         return
+
     try:
         users = set()
         if os.path.exists(USERS_DB_FILE):
@@ -285,8 +308,8 @@ def save_user_id(user_id: int):
         users.add(uid)
         with open(USERS_DB_FILE, "w") as f:
             f.write(json.dumps(list(users)))
-    except Exception:
-        pass
+    except Exception as e:
+        logging.error(f"User save error: {e}")
 
 
 def get_all_users() -> set:
@@ -300,6 +323,7 @@ def get_all_users() -> set:
                 except Exception:
                     pass
         return users
+
     try:
         if os.path.exists(USERS_DB_FILE):
             with open(USERS_DB_FILE, "r") as f:
@@ -307,8 +331,9 @@ def get_all_users() -> set:
                 if content:
                     for item in json.loads(content):
                         users.add(int(item))
-    except Exception:
-        pass
+    except Exception as e:
+        logging.error(f"Get all users error: {e}")
+
     return users
 
 
@@ -325,6 +350,7 @@ def set_trader_record(user_id: int, status: str, access_key: str = None):
     uid_str = str(int(user_id))
     existing_key = access_key
     raw_existing = None
+
     if redis_enabled():
         raw_existing = redis_cmd(["HGET", VERIFIED_USERS_HASH_KEY, uid_str])
     elif os.path.exists(VERIFIED_USERS_FILE):
@@ -334,20 +360,24 @@ def set_trader_record(user_id: int, status: str, access_key: str = None):
                 raw_existing = d.get(uid_str)
         except Exception:
             raw_existing = None
+
     if not existing_key and raw_existing:
         try:
             prev = json.loads(raw_existing) if isinstance(raw_existing, str) else raw_existing
             existing_key = prev.get("access_key")
         except Exception:
             existing_key = None
+
     payload = json.dumps({
         "status": status,
         "access_key": existing_key or "vip",
         "updated_at": datetime.datetime.utcnow().isoformat(),
     })
+
     if redis_enabled():
         redis_cmd(["HSET", VERIFIED_USERS_HASH_KEY, uid_str, payload])
         return
+
     try:
         data = {}
         if os.path.exists(VERIFIED_USERS_FILE):
@@ -358,8 +388,8 @@ def set_trader_record(user_id: int, status: str, access_key: str = None):
         data[uid_str] = payload
         with open(VERIFIED_USERS_FILE, "w") as f:
             f.write(json.dumps(data))
-    except Exception:
-        pass
+    except Exception as e:
+        logging.error(f"Set trader record error: {e}")
 
 
 def get_trader_access_key(user_id: int) -> str:
@@ -374,6 +404,7 @@ def get_trader_access_key(user_id: int) -> str:
                 raw_val = d.get(uid_str)
         except Exception:
             raw_val = None
+
     if raw_val:
         try:
             parsed = json.loads(raw_val) if isinstance(raw_val, str) else raw_val
@@ -408,12 +439,14 @@ def toggle_user_alerts(user_id: int) -> bool:
     currently_on = is_alerts_enabled(user_id)
     new_on = not currently_on
     uid_str = str(int(user_id))
+
     if redis_enabled():
         if new_on:
             redis_cmd(["SREM", ALERTS_OPT_OUT_KEY, uid_str])
         else:
             redis_cmd(["SADD", ALERTS_OPT_OUT_KEY, uid_str])
         return new_on
+
     try:
         off_set = set()
         if os.path.exists(ALERTS_OFF_FILE):
@@ -427,8 +460,9 @@ def toggle_user_alerts(user_id: int) -> bool:
             off_set.add(int(user_id))
         with open(ALERTS_OFF_FILE, "w") as f:
             f.write(json.dumps(list(off_set)))
-    except Exception:
-        pass
+    except Exception as e:
+        logging.error(f"Toggle alerts error: {e}")
+
     return new_on
 
 
@@ -459,6 +493,7 @@ def format_compounding_breakdown(base_amount: float, payout_pct: float) -> str:
 def analyze_market_setup(mode: str = "otc") -> dict:
     pkt_now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
     hour = pkt_now.hour
+
     if 11 <= hour <= 14 or 16 <= hour <= 23:
         session_tag = "Prime Active Session (High Flow)"
         base_conf = 90
@@ -496,6 +531,7 @@ def analyze_market_setup(mode: str = "otc") -> dict:
     confidence = min(94, max(86, base_conf + random.randint(-1, 3)))
     next_candle = (pkt_now + datetime.timedelta(minutes=1)).replace(second=0, microsecond=0)
     entry_str = next_candle.strftime("%I:%M %p")
+
     if direction_code == "CALL":
         dir_label = "CALL (BUY)"
         dir_icon = ce(E_UP_TREND, "📈")
@@ -546,15 +582,22 @@ def build_welcome_message(user_display: str) -> str:
     )
 
 
+# ==========================================
+# 🌟 LIVE CUSTOM EMOJI DATA LOG FUNCTION
+# ==========================================
 async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT_TYPE, source_action: str):
     try:
         user = update.effective_user if update.effective_user else getattr(update.chat_join_request, 'from_user', None)
         if not user:
             return
+
         user_id = user.id
         save_user_id(user_id)
+
         username = f"@{user.username}" if user.username else "No Username"
-        full_name = f"{user.first_name or 'Trader'} {user.last_name or ''}".strip()
+        first_name = user.first_name or "Trader"
+        last_name = user.last_name or ""
+        full_name = f"{first_name} {last_name}".strip()
 
         channel_name = "N/A"
         if update.chat_join_request:
@@ -592,19 +635,32 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             photos = await context.bot.get_user_profile_photos(user_id=user_id, limit=1)
             if photos.total_count > 0:
                 file_id = photos.photos[0][-1].file_id
-                await context.bot.send_photo(chat_id=LOG_CHANNEL_ID, photo=file_id, caption=log_msg, parse_mode="HTML")
+                await context.bot.send_photo(
+                    chat_id=LOG_CHANNEL_ID,
+                    photo=file_id,
+                    caption=log_msg,
+                    parse_mode="HTML"
+                )
             else:
                 await context.bot.send_message(
                     chat_id=LOG_CHANNEL_ID,
                     text=log_msg + f'\n\n<i>({ce(E_WARN_TRIANGLE, "⚠️")} <b>User has no profile photo</b> {ce(E_BTN_COMPOUND_BOLT, "⚡")})</i>',
                     parse_mode="HTML"
                 )
-        except Exception:
-            await context.bot.send_message(chat_id=LOG_CHANNEL_ID, text=log_msg, parse_mode="HTML")
+        except Exception as inner_e:
+            logging.error(f"Photo sending error: {inner_e}")
+            await context.bot.send_message(
+                chat_id=LOG_CHANNEL_ID,
+                text=log_msg,
+                parse_mode="HTML"
+            )
     except Exception as e:
         logging.error(f"Log error: {e}")
 
 
+# ==========================================
+# 📌 MAIN MENU BUTTONS
+# ==========================================
 def main_menu_keyboard():
     keyboard = [
         [
@@ -643,21 +699,36 @@ def main_menu_keyboard():
             btn("𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐄𝐃𝐔𝐂𝐀𝐓𝐈𝐎𝐍", "primary", E_MIC_STAGE, callback_data="trading_guidance"),
             btn("𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "success", E_PARTY_POPPER, callback_data="tournament_joining"),
         ],
-        [btn("𝐌.𝐊 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒", "primary", E_BTN_SESSION_CAL, callback_data="session_timings")],
-        [btn("𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎", "success", E_BTN_AI_ROCKET, callback_data="ai_signals_pro")],
-        [btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose")],
-        [btn("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_DIAMOND, url=CHANNEL_LINK)],
-        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
+        [
+            btn("𝐌.𝐊 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒", "primary", E_BTN_SESSION_CAL, callback_data="session_timings"),
+        ],
+        [
+            btn("𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎", "success", E_BTN_AI_ROCKET, callback_data="ai_signals_pro"),
+        ],
+        [
+            btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
+        ],
+        [
+            btn("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_DIAMOND, url=CHANNEL_LINK),
+        ],
+        [
+            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+        ],
     ]
     return InlineKeyboardMarkup(keyboard)
 
 
+# ==========================================
+# 🎯 JOIN REQUEST PENDING HANDLER
+# ==========================================
 async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE):
     req = update.chat_join_request
     if not req:
         return
+
     user = req.from_user
     await send_data_to_log_channel(update, context, "Channel Join Request")
+
     real_user_name = html.escape(user.first_name if user and user.first_name else "Trader")
 
     pending_msg = (
@@ -696,12 +767,17 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     try:
         await context.bot.send_message(
-            chat_id=user.id, text=pending_msg, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True
+            chat_id=user.id,
+            text=pending_msg,
+            reply_markup=kb,
+            parse_mode="HTML",
+            disable_web_page_preview=True
         )
     except Exception as e:
         logging.error(f"Join request message error: {e}")
 
 
+# Start Command Handler
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await send_data_to_log_channel(update, context, "Bot /start Command")
     user_display = get_user_display_name(update)
@@ -709,6 +785,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Admin Webhook Setup Command (/set_hook)
 async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
@@ -736,6 +813,7 @@ async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
 
+# Channel Command Handler (/channel)
 async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
@@ -753,6 +831,7 @@ async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Signals Command Handler (/signals)
 async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
@@ -776,6 +855,7 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML")
 
 
+# VIP Command Handler (/vip)
 async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
@@ -797,6 +877,7 @@ async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Contact Owner Command Handler (/contact)
 async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
@@ -814,9 +895,11 @@ async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(contact_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Custom Compounding Command (/calc <amount> <payout>)
 async def calc_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
+
     base_amt = 10.0
     payout = 85.0
     if context.args:
@@ -829,22 +912,29 @@ async def calc_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 payout = min(99.0, max(50.0, float(context.args[1])))
             except Exception:
                 pass
+
     text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_DOLLAR_GREEN, "💲")} 𝐂𝐔𝐒𝐓𝐎𝐌 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆 𝐂𝐀𝐋𝐂𝐔𝐋𝐀𝐓𝐎𝐑 {ce(E_DOLLAR_GREEN, "💲")}\n\n'
         + format_compounding_breakdown(base_amt, payout)
         + f'\n\n<i>(Tip: Use <code>/calc 30 85</code> for $30 base at 85% payout)</i>'
     )
-    kb = InlineKeyboardMarkup([[btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")]])
+    kb = InlineKeyboardMarkup([
+        [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+    ])
     await update.message.reply_text(text, reply_markup=kb, parse_mode="HTML")
 
 
+# Admin Approve Trader ID Command (/approve <user_id>)
 async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
         return
     if not context.args or not context.args[0].isdigit():
-        await update.message.reply_text(f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b> <code>/approve 123456789</code>', parse_mode="HTML")
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b> <code>/approve 123456789</code>',
+            parse_mode="HTML"
+        )
         return
 
     target_uid = int(context.args[0])
@@ -852,7 +942,10 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     target_info = ACCESS_TARGETS.get(access_key, ACCESS_TARGETS["vip"])
     set_trader_record(target_uid, "APPROVED", access_key)
 
-    link_rows = [[btn(btn_title, b_style, b_emoji, url=grp_url)] for btn_title, grp_url, b_style, b_emoji in target_info["links"]]
+    link_rows = [
+        [btn(btn_title, b_style, b_emoji, url=grp_url)]
+        for btn_title, grp_url, b_style, b_emoji in target_info["links"]
+    ]
     link_rows.append([btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "danger", E_FOUR_STARS, callback_data="back_home")])
 
     try:
@@ -862,18 +955,34 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f'{ce(E_DIAMOND, "💎")} <b>Approved Access:</b> <b>{html.escape(target_info["label"])}</b>\n\n'
             f'{ce(E_START_DOWN, "⬇️")} <b>Tap below to join your requested group/channel:</b>'
         )
-        await context.bot.send_message(chat_id=target_uid, text=msg, reply_markup=InlineKeyboardMarkup(link_rows), parse_mode="HTML", disable_web_page_preview=True)
-        await update.message.reply_text(f'{ce(E_CHECK_GREEN, "✅")} <b>Approved & sent link(s) to</b> <code>{target_uid}</code>', parse_mode="HTML")
+        await context.bot.send_message(
+            chat_id=target_uid,
+            text=msg,
+            reply_markup=InlineKeyboardMarkup(link_rows),
+            parse_mode="HTML",
+            disable_web_page_preview=True
+        )
+        await update.message.reply_text(
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Approved & sent link(s) for</b> <b>{html.escape(target_info["label"])}</b> <b>to user</b> <code>{target_uid}</code>',
+            parse_mode="HTML"
+        )
     except Exception as e:
-        await update.message.reply_text(f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Saved APPROVED for</b> <code>{target_uid}</code>: <code>{html.escape(str(e))}</code>', parse_mode="HTML")
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Saved APPROVED for</b> <code>{target_uid}</code>, <b>but DM failed:</b> <code>{html.escape(str(e))}</code>',
+            parse_mode="HTML"
+        )
 
 
+# Admin Reject Trader ID Command (/reject <user_id> [reason])
 async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
         return
     if not context.args or not context.args[0].isdigit():
-        await update.message.reply_text(f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b> <code>/reject 123456789 [reason]</code>', parse_mode="HTML")
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b> <code>/reject 123456789 [reason]</code>',
+            parse_mode="HTML"
+        )
         return
 
     target_uid = int(context.args[0])
@@ -891,15 +1000,23 @@ async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
         ])
         await context.bot.send_message(chat_id=target_uid, text=msg, reply_markup=kb, parse_mode="HTML")
-        await update.message.reply_text(f'{ce(E_CHECK_GREEN, "✅")} <b>Rejected & notified user</b> <code>{target_uid}</code>', parse_mode="HTML')
+        await update.message.reply_text(
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Rejected & notified user</b> <code>{target_uid}</code>',
+            parse_mode="HTML"
+        )
     except Exception as e:
-        await update.message.reply_text(f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Saved REJECTED for</b> <code>{target_uid}</code>: <code>{html.escape(str(e))}</code>', parse_mode="HTML')
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Saved REJECTED for</b> <code>{target_uid}</code>, <b>but DM failed:</b> <code>{html.escape(str(e))}</code>',
+            parse_mode="HTML"
+        )
 
 
+# Admin Session Alert Command (/session_alert <session title>)
 async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
         return
+
     title = html.escape(" ".join(context.args).strip() if context.args else "Live Trading Session Starting Soon!")
     pkt_now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
     time_str = pkt_now.strftime("%I:%M %p PKT")
@@ -919,6 +1036,7 @@ async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TY
     sent = 0
     skipped_off = 0
     failed = 0
+
     for uid in users:
         if not is_alerts_enabled(uid):
             skipped_off += 1
@@ -939,10 +1057,12 @@ async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TY
     )
 
 
+# Admin Stats Command
 async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
         return
+
     save_user_id(user.id)
     total_users = get_total_users()
     start_count = get_current_count(START_COUNTER_KEY)
@@ -964,56 +1084,100 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(stats_text, parse_mode="HTML")
 
 
+# Admin Broadcast Command (/broadcast <message> or reply to a message with /broadcast)
 async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
         return
+
     save_user_id(user.id)
     users = list(get_all_users())
     if not users:
-        await update.message.reply_text(f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>No saved users found yet.</b>', parse_mode="HTML')
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>No saved users found yet. Make sure Upstash Redis env vars are set on Vercel.</b>',
+            parse_mode="HTML"
+        )
         return
 
     reply_msg = update.message.reply_to_message
     raw_text = update.message.text.partition(" ")[2].strip() if " " in (update.message.text or "") else ""
+
     if not raw_text and not reply_msg:
-        await update.message.reply_text(f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Use:</b> <code>/broadcast Your message</code>', parse_mode="HTML')
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Use:</b> <code>/broadcast Your message here</code> <b>or reply to a message with</b> <code>/broadcast</code>',
+            parse_mode="HTML"
+        )
         return
 
     success = 0
     failed = 0
+
     for uid in users:
         try:
             if reply_msg:
-                await context.bot.copy_message(chat_id=uid, from_chat_id=reply_msg.chat.id, message_id=reply_msg.message_id)
+                await context.bot.copy_message(
+                    chat_id=uid,
+                    from_chat_id=reply_msg.chat.id,
+                    message_id=reply_msg.message_id
+                )
             else:
-                await context.bot.send_message(chat_id=uid, text=raw_text, parse_mode="HTML", disable_web_page_preview=True)
+                await context.bot.send_message(
+                    chat_id=uid,
+                    text=raw_text,
+                    parse_mode="HTML",
+                    disable_web_page_preview=True
+                )
             success += 1
             await asyncio.sleep(0.02)
         except Exception:
-            failed += 1
+            try:
+                if not reply_msg and raw_text:
+                    await context.bot.send_message(
+                        chat_id=uid,
+                        text=html.escape(raw_text),
+                        parse_mode="HTML",
+                        disable_web_page_preview=True
+                    )
+                    success += 1
+                else:
+                    failed += 1
+            except Exception:
+                failed += 1
 
     await update.message.reply_text(
-        f'{ce(E_CHECK_GREEN, "✅")} 𝐁𝐫𝐨𝐚𝐝𝐜𝐚𝐬𝐭 𝐂𝐨𝐦𝐩𝐥𝐞𝐭𝐞𝐝!\n'
-        f'{ce(E_SEND_PLANE, "📨")} <b>Success:</b> <code>{success}</code> | <b>Failed:</b> <code>{failed}</code>',
+        f'{ce(E_CHECK_GREEN, "✅")} 𝐁𝐫𝐨𝐚𝐝𝐜𝐚𝐬𝐭 𝐂𝐨𝐦𝐩𝐥𝐞𝐭𝐞𝐝!\n\n'
+        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Targets:</b> <code>{len(users)}</code>\n'
+        f'{ce(E_SEND_PLANE, "📨")} <b>Success:</b> <code>{success}</code>\n'
+        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Failed:</b> <code>{failed}</code>',
         parse_mode="HTML"
     )
 
 
+# Admin Custom Button Broadcast Command:
+# Usage: /send_btn Message text | Button 1 Text | https://link1 | Button 2 Text | https://link2
 async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
         return
+
     save_user_id(user.id)
     users = list(get_all_users())
     if not users:
-        await update.message.reply_text(f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>No saved users found yet.</b>', parse_mode="HTML')
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>No saved users found yet.</b>',
+            parse_mode="HTML"
+        )
         return
 
     payload_str = update.message.text.partition(" ")[2].strip() if " " in (update.message.text or "") else ""
     parts = [p.strip() for p in payload_str.split("|")] if payload_str else []
+
     if len(parts) < 3 or not parts[0]:
-        await update.message.reply_text(f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b> <code>/send_btn Text | Btn | https://...</code>', parse_mode="HTML')
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b>\n'
+            f'<code>/send_btn Your message here | JOIN CHANNEL | https://t.me/... | CONTACT OWNER | https://t.me/MK_TRADER586</code>',
+            parse_mode="HTML"
+        )
         return
 
     msg_text = parts[0]
@@ -1025,27 +1189,52 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if b_label and (b_url.startswith("https://") or b_url.startswith("http://") or b_url.startswith("tg://")):
             btn_rows.append([btn(b_label, "success", E_DIAMOND, url=b_url)])
         idx += 2
+
     if not btn_rows:
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Please provide valid URLs starting with https:// or http://</b>',
+            parse_mode="HTML"
+        )
         return
 
     kb = InlineKeyboardMarkup(btn_rows)
     success = 0
     failed = 0
+
     for uid in users:
         try:
-            await context.bot.send_message(chat_id=uid, text=msg_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+            await context.bot.send_message(
+                chat_id=uid,
+                text=msg_text,
+                reply_markup=kb,
+                parse_mode="HTML",
+                disable_web_page_preview=True
+            )
             success += 1
             await asyncio.sleep(0.02)
         except Exception:
-            failed += 1
+            try:
+                await context.bot.send_message(
+                    chat_id=uid,
+                    text=html.escape(msg_text),
+                    reply_markup=kb,
+                    parse_mode="HTML",
+                    disable_web_page_preview=True
+                )
+                success += 1
+            except Exception:
+                failed += 1
 
     await update.message.reply_text(
-        f'{ce(E_CHECK_GREEN, "✅")} <b>Button Broadcast Sent!</b>\n'
-        f'{ce(E_SEND_PLANE, "📨")} <b>Success:</b> <code>{success}</code> | <b>Failed:</b> <code>{failed}</code>',
+        f'{ce(E_CHECK_GREEN, "✅")} <b>Button Broadcast Sent!</b>\n\n'
+        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Targets:</b> <code>{len(users)}</code>\n'
+        f'{ce(E_SEND_PLANE, "📨")} <b>Success:</b> <code>{success}</code>\n'
+        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Failed:</b> <code>{failed}</code>',
         parse_mode="HTML"
     )
 
 
+# Automatic Forwarder from Broadcast Channel
 async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         message = update.channel_post or update.edited_channel_post
@@ -1066,9 +1255,11 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
         logging.error(f"Channel forward handler error: {e}")
 
 
+# Trader ID Choice Menu
 async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+
     text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_TARGET_RING, "🎯")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐘𝐎𝐔𝐑 𝐓𝐀𝐑𝐆𝐄𝐓 𝐆𝐑𝐎𝐔𝐏 / 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 {ce(E_HEART_RED, "❤️")}\n\n'
@@ -1081,12 +1272,20 @@ async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT
         [btn("𝟑𝟎$ 𝐓𝐎 𝟓𝟎𝟎$ 𝐈𝐍 𝟕 𝐃𝐀𝐘𝐒 𝐕𝐈𝐏 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄", "success", E_TROPHY_CUP, callback_data="verify_id_tournament")],
         [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "danger", E_FOUR_STARS, callback_data="back_home")],
     ])
-    await context.bot.edit_message_text(text=text, chat_id=query.message.chat.id, message_id=query.message.message_id, reply_markup=kb, parse_mode="HTML")
+    await context.bot.edit_message_text(
+        text=text,
+        chat_id=query.message.chat.id,
+        message_id=query.message.message_id,
+        reply_markup=kb,
+        parse_mode="HTML"
+    )
 
 
+# Trader ID Verification Flow via Specific Target Button
 async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+
     data = query.data or ""
     if data.endswith("_vip"):
         access_key = "vip"
@@ -1102,13 +1301,15 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
     context.user_data["selected_access_key"] = access_key
     if query.from_user:
         set_trader_record(query.from_user.id, "SELECTING", access_key)
+
     target_label = ACCESS_TARGETS[access_key]["label"]
 
     text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_SHIELD_BLUE, "🔐")} 𝐕𝐄𝐑𝐈𝐅𝐘 𝐘𝐎𝐔𝐑 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃 {ce(E_SHIELD_BLUE, "🔐")}\n\n'
         f'{ce(E_DIAMOND, "💎")} <b>Selected Access:</b> <b>{html.escape(target_label)}</b>\n\n'
-        f'<b>Please reply to this message with your 8-digit Quotex Trader ID.</b>'
+        f'<b>Please reply to this message with your 8-digit Quotex Trader ID.</b>\n\n'
+        f'<i>(Example: <code>12345678</code>)</i>'
     )
     kb = InlineKeyboardMarkup([
         [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
@@ -1122,8 +1323,10 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
 async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     text_input = update.message.text.strip()
+
     if not text_input.isdigit() or len(text_input) < 5:
         return
+
     save_user_id(user.id)
     access_key = context.user_data.get("selected_access_key") or get_trader_access_key(user.id)
     if access_key not in ACCESS_TARGETS:
@@ -1134,8 +1337,9 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
 
     try:
         await update.message.delete()
-    except Exception:
-        pass
+    except Exception as e:
+        logging.error(f"Delete user message error: {e}")
+
     prompt_msg_id = context.user_data.get("verify_prompt_msg_id")
     if prompt_msg_id:
         try:
@@ -1143,36 +1347,60 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         except Exception:
             pass
 
+    try:
+        await context.bot.delete_message(chat_id=user.id, message_id=update.message.message_id - 1)
+    except Exception:
+        pass
+
     verify_channel_msg = (
         f'{ce(E_CROWN, "👑")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓 {ce(E_CROWN, "👑")}\n\n'
-        f'{ce(E_SIREN_RED, "🚨")} 𝐍𝐄𝐖 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃 𝐒𝐔𝐁𝐌𝐈𝐓𝐓𝐄𝐃 {ce(E_SIREN_RED, "🚨")}\n\n'
+        f'{ce(E_SIREN_RED, "🚨")} {ce(E_FOUR_STARS, "✨")} 𝐍𝐄𝐖 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃 𝐒𝐔𝐁𝐌𝐈𝐓𝐓𝐄𝐃 {ce(E_FOUR_STARS, "✨")} {ce(E_SIREN_RED, "🚨")}\n\n'
         f'{ce(E_PEOPLE_GROUP, "👤")} 𝐍𝐚𝐦𝐞: <b>{html.escape(str(user.full_name))}</b>\n'
         f'{ce(E_BOT_ICON, "🕵🏻‍♂️")} 𝐔𝐬𝐞𝐫𝐧𝐚𝐦𝐞: @{html.escape(str(user.username if user.username else "No Username"))}\n'
         f'{ce(E_LOCK_BLUE, "🆔")} 𝐔𝐬𝐞𝐫 𝐈𝐃: <code>{user.id}</code>\n'
         f'{ce(E_DOLLAR_GREEN, "🔢")} 𝐓𝐫𝐚𝐝𝐞𝐫 𝐈𝐃: <code>{trader_id}</code>\n'
         f'{ce(E_DIAMOND, "💎")} 𝐑𝐞𝐪𝐮𝐞𝐬𝐭𝐞𝐝 𝐀𝐜𝐜𝐞𝐬𝐬: <b>{html.escape(target_label)}</b>\n'
-        f'{ce(E_CHECK_GREEN, "✅")} <b>Approve:</b> <code>/approve {user.id}</code>\n'
-        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Reject:</b> <code>/reject {user.id}</code>'
+        f'{ce(E_STOPWATCH, "⏳")} 𝐒𝐭𝐚𝐭𝐮𝐬: 𝐏𝐄𝐍𝐃𝐈𝐍𝐆 𝐑𝐄𝐕𝐈𝐄𝐖\n'
+        f'{ce(E_CHECK_GREEN, "✅")} <b>Approve ({html.escape(target_label)}):</b> <code>/approve {user.id}</code>\n'
+        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Reject User:</b> <code>/reject {user.id}</code>\n\n'
+        f'{ce(E_PIN_DOT, "👇")} <b>Click below to chat with user or open bot:</b>'
     )
+
     admin_kb = InlineKeyboardMarkup([
         [btn("💬 𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", E_CHAT_BUBBLE, url=f"tg://user?id={user.id}")],
         [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url="https://t.me/MK_TRADER_OFFICIAL_BOT")],
     ])
+
     try:
-        await context.bot.send_message(chat_id=VERIFY_CHANNEL_ID, text=verify_channel_msg, reply_markup=admin_kb, parse_mode="HTML")
-    except Exception:
-        pass
+        photos = await context.bot.get_user_profile_photos(user_id=user.id, limit=1)
+        if photos.total_count > 0:
+            file_id = photos.photos[0][-1].file_id
+            await context.bot.send_photo(chat_id=VERIFY_CHANNEL_ID, photo=file_id, caption=verify_channel_msg, reply_markup=admin_kb, parse_mode="HTML")
+        else:
+            await context.bot.send_message(chat_id=VERIFY_CHANNEL_ID, text=verify_channel_msg, reply_markup=admin_kb, parse_mode="HTML")
+    except Exception as e:
+        logging.error(f"Verify channel send error: {e}")
 
     user_success_text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-        f'{ce(E_ROCKET_BLAST, "🚀")} <b>Your submission has been successfully received!</b>\n'
+        f'{ce(E_RAINBOW, "🌈")} {ce(E_FOUR_STARS, "✨")} 𝐕𝐄𝐑𝐈𝐅𝐈𝐂𝐀𝐓𝐈𝐎𝐍 𝐈𝐍 𝐏𝐑𝐎𝐆𝐑𝐄𝐒𝐒 {ce(E_FOUR_STARS, "✨")} {ce(E_RAINBOW, "🌈")}\n\n'
+        f'{ce(E_ROCKET_BLAST, "🚀")} <b>Your submission has been successfully received!</b>\n\n'
+        f'{ce(E_DIAMOND, "💎")} 𝐒𝐔𝐁𝐌𝐈𝐒𝐒𝐈𝐎𝐍 𝐃𝐄𝐓𝐀𝐈𝐋𝐒\n\n'
         f'{ce(E_DOLLAR_GREEN, "💲")} <b>Trader ID:</b> <code>{trader_id}</code>\n'
-        f'{ce(E_DIAMOND, "💎")} <b>Requested Access:</b> <b>{html.escape(target_label)}</b>'
+        f'{ce(E_DIAMOND, "💎")} <b>Requested Access:</b> <b>{html.escape(target_label)}</b>\n'
+        f'{ce(E_STOPWATCH, "⏱")} <b>Review Status:</b> 𝐏𝐄𝐍𝐃𝐈𝐍𝐆\n'
+        f'{ce(E_HEART_RED, "❤️")} <b>Verification:</b> <b>Admin Review</b>\n\n'
+        f'{ce(E_FOUR_STARS, "✨")} <b>Your details are now awaiting admin review. You will receive an update once the verification process is complete.</b>\n\n'
+        f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐀𝐒𝐒𝐈𝐒𝐓𝐀𝐍𝐂𝐄?\n\n'
+        f'<b>Want direct support from the owner? Tap the button below to get in touch!</b> {ce(E_CROWN, "👑")}\n\n'
+        f'{ce(E_SOON_BADGE, "🔜")} 𝐖𝐀𝐈𝐓𝐈𝐍𝐆 𝐅𝐎𝐑 𝐑𝐄𝐕𝐈𝐄𝐖 {ce(E_HEART_RED, "❤️")}'
     )
+
     user_kb = InlineKeyboardMarkup([
         [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
         [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
     ])
+
     await context.bot.send_message(chat_id=user.id, text=user_success_text, reply_markup=user_kb, parse_mode="HTML")
     return ConversationHandler.END
 
@@ -1197,6 +1425,9 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
         await receive_trader_id_handler(update, context)
 
 
+# ==========================================
+# 📄 BUTTON CALLBACK HANDLER
+# ==========================================
 async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -1211,60 +1442,131 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
     if data == "pending_open_dashboard":
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=message_id)
-        except Exception:
-            pass
-        await context.bot.send_message(chat_id=chat_id, text=build_welcome_message(user_display), reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
+        except Exception as e:
+            logging.error(f"Delete pending message error: {e}")
+
+        welcome_text = build_welcome_message(user_display)
+        await context.bot.send_message(chat_id=chat_id, text=welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "otc_live":
+        loading_msg = await context.bot.send_message(
+            chat_id=chat_id,
+            text=f'{ce(E_SWIRL_BLUE, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_STOPWATCH, "⏱")}',
+            parse_mode="HTML"
+        )
+        await asyncio.sleep(2)
+        try:
+            await context.bot.delete_message(chat_id=chat_id, message_id=loading_msg.message_id)
+        except Exception:
+            pass
+
         sig = analyze_market_setup("otc")
         acc = get_accuracy_summary()
+        bars_ico = ce(E_BTN_OTC_BARS, "📊")
+
         resp_text = (
             f'{ce(E_CROWN, "👑")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓 {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_BTN_OTC_BARS, "📊")} 𝐎𝐓𝐂 𝐋𝐈𝐕𝐄 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐄𝐍𝐆𝐈𝐍𝐄 {ce(E_BTN_OTC_BARS, "📊")}\n\n'
+            f'{bars_ico} 𝐎𝐓𝐂 𝐋𝐈𝐕𝐄 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐄𝐍𝐆𝐈𝐍𝐄 {bars_ico}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} 𝐖𝐞𝐥𝐜𝐨𝐦𝐞 𝐭𝐨 𝐭𝐡𝐞 𝐩𝐫𝐨𝐟𝐞𝐬𝐬𝐢𝐨𝐧𝐚𝐥 𝐎𝐓𝐂 𝐥𝐢𝐯𝐞 𝐭𝐫𝐚𝐝𝐢𝐧𝐠 𝐡𝐮𝐛. 𝐇𝐞𝐫𝐞 𝐲𝐨𝐮 𝐫𝐞𝐜𝐞𝐢𝐯𝐞 𝐡𝐢𝐠𝐡-𝐚𝐜𝐜𝐮𝐫𝐚𝐜𝐲 𝐫𝐞𝐚𝐥-𝐭𝐢𝐦𝐞 𝐬𝐢𝐠𝐧𝐚𝐥𝐬 𝐨𝐩𝐭𝐢𝐦𝐢𝐳𝐞𝐝 𝐟𝐨𝐫 𝐜𝐮𝐫𝐫𝐞𝐧𝐭 𝐦𝐚𝐫𝐤𝐞𝐭 𝐬𝐞𝐬𝐬𝐢𝐨𝐧.\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐀𝐬𝐬𝐞𝐭: <b>{html.escape(sig["asset"])}</b>\n'
             f'{sig["badge_icon"]} 𝐃𝐢𝐫𝐞𝐜𝐭𝐢𝐨𝐧: <b>{sig["dir_label"]}</b> {sig["dir_icon"]}\n'
             f'{ce(E_STOPWATCH, "🕒")} 𝐄𝐧𝐭𝐫𝐲 𝐓𝐢𝐦𝐞: <b>{sig["entry_str"]} / 1 Minute Expiry</b>\n'
             f'{ce(E_TARGET_RING, "🎯")} 𝐂𝐨𝐧𝐟𝐢𝐝𝐞𝐧𝐜𝐞: <b>{sig["confidence"]}%</b> | <b>{sig["session_tag"]}</b>\n'
             f'{ce(E_LIGHT_BULB, "💡")} 𝐂𝐨𝐧𝐟𝐢𝐫𝐦𝐚𝐭𝐢𝐨𝐧: <b>{html.escape(sig["reason"])}</b>\n'
-            f'{ce(E_CHECK_GREEN, "✅")} 𝐋𝐢𝐯𝐞 𝐀𝐜𝐜𝐮𝐫𝐚𝐜𝐲: <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>'
+            f'{ce(E_SHOOTING_STAR, "🌐")} 𝐓𝐢𝐦𝐞𝐳𝐨𝐧𝐞: <b>Pakistan Standard Time (UTC+05:00)</b>\n'
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐑𝐮𝐥𝐞: <b>1 Step MTG Allowed</b>\n'
+            f'{ce(E_CHECK_GREEN, "✅")} 𝐋𝐢𝐯𝐞 𝐀𝐜𝐜𝐮𝐫𝐚𝐜𝐲: <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>\n\n'
+            f'{ce(E_CROWN, "👤")} 𝐀𝐧𝐚𝐥𝐲𝐬𝐭: @MK_TRADER586 {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_PIN_DOT, "👇")} <b>Rate your trade performance below:</b>'
         )
         kb = InlineKeyboardMarkup([
-            [btn("𝐖𝐈𝐍 (𝐈𝐓𝐌)", "success", E_CHECK_GREEN, callback_data="signal_win"), btn("𝐋𝐎𝐒𝐒 (𝐎𝐓𝐌)", "danger", E_WARN_TRIANGLE, callback_data="signal_loss")],
+            [
+                btn("𝐖𝐈𝐍 (𝐈𝐓𝐌)", "success", E_CHECK_GREEN, callback_data="signal_win"),
+                btn("𝐋𝐎𝐒𝐒 (𝐎𝐓𝐌)", "danger", E_WARN_TRIANGLE, callback_data="signal_loss"),
+            ],
             [btn("𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐄 𝐍𝐄𝐖 𝐒𝐈𝐆𝐍𝐀𝐋", "primary", E_LIGHTNING, callback_data="otc_live")],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
         ])
         await context.bot.send_message(chat_id=chat_id, text=resp_text, reply_markup=kb, parse_mode="HTML")
 
     elif data == "analysis_signals":
+        loading_msg = await context.bot.send_message(
+            chat_id=chat_id,
+            text=f'{ce(E_SWIRL_BLUE, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_STOPWATCH, "⏱")}',
+            parse_mode="HTML"
+        )
+        await asyncio.sleep(2)
+        try:
+            await context.bot.delete_message(chat_id=chat_id, message_id=loading_msg.message_id)
+        except Exception:
+            pass
+
         sig = analyze_market_setup("analysis")
         acc = get_accuracy_summary()
+
         resp_text = (
             f'{ce(E_CROWN, "👑")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓 {ce(E_CROWN, "👑")}\n\n'
             f'{ce(E_FOUR_STARS, "📈")} 𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐇𝐔𝐁 {ce(E_FOUR_STARS, "📈")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} 𝐃𝐞𝐭𝐚𝐢𝐥𝐞𝐝 𝐭𝐞𝐜𝐡𝐧𝐢𝐜𝐚𝐥 𝐚𝐧𝐝 𝐩𝐫𝐢𝐜𝐞 𝐚𝐜𝐭𝐢𝐨𝐧 𝐦𝐚𝐫𝐤𝐞𝐭 𝐚𝐧𝐚𝐥𝐲𝐬𝐢𝐬 𝐬𝐢𝐠𝐧𝐚𝐥𝐬 𝐟𝐨𝐫 𝐝𝐢𝐠𝐢𝐭𝐚𝐥 𝐨𝐩𝐭𝐢𝐨𝐧𝐬 𝐭𝐫𝐚𝐝𝐢𝐧𝐠.\n\n'
             f'{ce(E_DIAMOND, "💎")} 𝐀𝐬𝐬𝐞𝐭: <b>{html.escape(sig["asset"])}</b>\n'
             f'{sig["badge_icon"]} 𝐃𝐢𝐫𝐞𝐜𝐭𝐢𝐨𝐧: <b>{sig["dir_label"]}</b> {sig["dir_icon"]}\n'
             f'{ce(E_STOPWATCH, "🕒")} 𝐄𝐧𝐭𝐫𝐲: <b>{sig["entry_str"]} / 1 Minute Expiry</b>\n'
             f'{ce(E_TARGET_RING, "🎯")} 𝐂𝐨𝐧𝐟𝐢𝐝𝐞𝐧𝐜𝐞: <b>{sig["confidence"]}%</b> | <b>{sig["session_tag"]}</b>\n'
-            f'{ce(E_MEDAL_RIBBON, "💡")} 𝐒𝐞𝐭𝐮𝐩: <b>{html.escape(sig["reason"])}</b>\n'
-            f'{ce(E_CHECK_GREEN, "✅")} 𝐋𝐢𝐯𝐞 𝐀𝐜𝐜𝐮𝐫𝐚𝐜𝐲: <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>'
+            f'{ce(E_SHOOTING_STAR, "🌐")} 𝐓𝐢𝐦𝐞𝐳𝐨𝐧𝐞: <b>Pakistan Standard Time (UTC+05:00)</b>\n'
+            f'{ce(E_MEDAL_RIBBON, "💡")} 𝐒𝐞𝐭𝐮𝐩 𝐄𝐱𝐩𝐥𝐚𝐧𝐚𝐭𝐢𝐨𝐧: <b>{html.escape(sig["reason"])}</b>\n'
+            f'{ce(E_CHECK_GREEN, "✅")} 𝐋𝐢𝐯𝐞 𝐀𝐜𝐜𝐮𝐫𝐚𝐜𝐲: <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>\n\n'
+            f'{ce(E_CROWN, "👤")} 𝐀𝐧𝐚𝐥𝐲𝐬𝐭: @MK_TRADER586 {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_PIN_DOT, "👇")} <b>Rate your trade performance below:</b>'
         )
         kb = InlineKeyboardMarkup([
-            [btn("𝐖𝐈𝐍 (𝐈𝐓𝐌)", "success", E_CHECK_GREEN, callback_data="signal_win"), btn("𝐋𝐎𝐒𝐒 (𝐎𝐓𝐌)", "danger", E_WARN_TRIANGLE, callback_data="signal_loss")],
+            [
+                btn("𝐖𝐈𝐍 (𝐈𝐓𝐌)", "success", E_CHECK_GREEN, callback_data="signal_win"),
+                btn("𝐋𝐎𝐒𝐒 (𝐎𝐓𝐌)", "danger", E_WARN_TRIANGLE, callback_data="signal_loss"),
+            ],
             [btn("𝐆𝐄𝐍𝐄𝐑𝐀𝐓𝐄 𝐍𝐄𝐖 𝐒𝐈𝐆𝐍𝐀𝐋", "primary", E_LIGHTNING, callback_data="analysis_signals")],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
         ])
         await context.bot.send_message(chat_id=chat_id, text=resp_text, reply_markup=kb, parse_mode="HTML")
 
     elif data == "future_signals":
+        loading_msg = await context.bot.send_message(
+            chat_id=chat_id,
+            text=f'{ce(E_SWIRL_BLUE, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_STOPWATCH, "⏱")}',
+            parse_mode="HTML"
+        )
+        await asyncio.sleep(2)
+        try:
+            await context.bot.delete_message(chat_id=chat_id, message_id=loading_msg.message_id)
+        except Exception:
+            pass
+
         now_pkt = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
         offsets = [5, 15, 25, 35, 45, 55, 65, 75]
         picked = random.sample(FUTURE_ASSETS_POOL, k=8)
+
+        up_ico = ce(E_UP_TREND, "📈")
+        dn_ico = ce(E_DOWN_TREND, "📉")
+        tm_ico = ce(E_STOPWATCH, "🕒")
+        dm_ico = ce(E_DIAMOND, "💎")
+
         lines = []
         for idx, (mins, (pair, direction, note)) in enumerate(zip(offsets, picked), start=1):
             slot_time = (now_pkt + datetime.timedelta(minutes=mins)).strftime("%I:%M %p")
-            d_ico = ce(E_UP_TREND, "📈") if "UP" in direction else ce(E_DOWN_TREND, "📉")
-            lines.append(f'<b>{idx}.</b> <b>{slot_time}</b> | <b>{pair}</b> | {d_ico} <b>{direction}</b>\n    <i>({html.escape(note)})</i>')
-        resp_text = f'{ce(E_CROWN, "👑")} 𝟖 𝐅𝐔𝐓𝐔𝐑𝐄 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐒𝐂𝐇𝐄𝐃𝐔𝐋𝐄\n\n' + "\n".join(lines)
+            d_ico = up_ico if "UP" in direction else dn_ico
+            lines.append(
+                f'<b>{idx}.</b> {tm_ico} <b>{slot_time}</b> | {dm_ico} <b>{pair}</b> | {d_ico} <b>{direction}</b>\n'
+                f'    <i>({html.escape(note)})</i>'
+            )
+
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓 {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_SHOOTING_STAR, "🔮")} 𝟖 𝐅𝐔𝐓𝐔𝐑𝐄 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐒𝐂𝐇𝐄𝐃𝐔𝐋𝐄 {ce(E_SHOOTING_STAR, "🔮")}\n\n'
+            f'{ce(E_SHOOTING_STAR, "📅")} 𝐃𝐚𝐭𝐞: <b>Today\'s Live Active Session</b>\n'
+            f'{ce(E_SHOOTING_STAR, "🌐")} 𝐓𝐢𝐦𝐞𝐳𝐨𝐧𝐞: <b>Pakistan Standard Time (UTC+05:00)</b>\n\n'
+            + "\n".join(lines)
+            + f'\n\n{ce(E_CROWN, "👤")} 𝐀𝐧𝐚𝐥𝐲𝐬𝐭: @MK_TRADER586 {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐍𝐨𝐭𝐞: <b>Follow strict risk management and prepare your entries ahead of time.</b>'
+        )
         kb = InlineKeyboardMarkup([
             [btn("𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐂𝐇𝐄𝐃𝐔𝐋𝐄", "primary", E_LIGHTNING, callback_data="future_signals")],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
@@ -1272,71 +1574,491 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         await context.bot.send_message(chat_id=chat_id, text=resp_text, reply_markup=kb, parse_mode="HTML")
 
     elif data == "compound_calc":
-        resp_text = f'{ce(E_DOLLAR_GREEN, "💲")} 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆\n\n' + format_compounding_breakdown(10.0, 85.0)
-        kb = InlineKeyboardMarkup([[btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")]])
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_DOLLAR_GREEN, "💲")} 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆 & $𝟑𝟎 ➔ $𝟓𝟎𝟎 𝐏𝐋𝐀𝐍 {ce(E_DOLLAR_GREEN, "💲")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Disciplined capital scaling guide for serious traders:</b>\n\n'
+            + format_compounding_breakdown(10.0, 85.0)
+            + f'\n\n<i>(Custom Amount: Send <code>/calc 30 85</code> anytime)</i>'
+        )
+        kb = InlineKeyboardMarkup([
+            [
+                btn("𝐃𝐀𝐈𝐋𝐘 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆", "success", E_BTN_COMPOUND_BOLT, callback_data="daily_compounding"),
+                btn("$𝟑𝟎 𝐓𝐎 $𝟓𝟎𝟎 𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓", "primary", E_MEDAL_RIBBON, callback_data="tour_challenge"),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
         await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data in ["accuracy_alerts_hub", "toggle_session_alerts"]:
         uid = query.from_user.id if query.from_user else chat_id
         if data == "toggle_session_alerts":
             toggle_user_alerts(uid)
+
         alerts_on = is_alerts_enabled(uid)
         acc = get_accuracy_summary()
-        status_str = "ON" if alerts_on else "OFF"
+        alert_status_text = (
+            f'{ce(E_CHECK_GREEN, "✅")} <b>ON (Session Reminders Active)</b>'
+            if alerts_on
+            else f'{ce(E_BTN_DEL_CROSS, "❌")} <b>OFF (Session Reminders Paused)</b>'
+        )
+        toggle_btn_label = "𝐓𝐔𝐑𝐍 𝐀𝐋𝐄𝐑𝐓𝐒 𝐎𝐅𝐅" if alerts_on else "𝐓𝐔𝐑𝐍 𝐀𝐋𝐄𝐑𝐓𝐒 𝐎𝐍"
+        toggle_btn_style = "danger" if alerts_on else "success"
+        toggle_btn_ico = E_BTN_DEL_CROSS if alerts_on else E_BELL_GOLD
+
         resp_text = (
-            f'{ce(E_BELL_GOLD, "🔔")} 𝐒𝐈𝐆𝐍𝐀𝐋 𝐀𝐂𝐂𝐔𝐑𝐀𝐂𝐘 & 𝐀𝐋𝐄𝐑𝐓𝐒\n\n'
-            f'<b>Win Rate:</b> <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>\n'
-            f'<b>Alerts:</b> <b>{status_str}</b>'
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_BELL_GOLD, "🔔")} 𝐒𝐈𝐆𝐍𝐀𝐋 𝐀𝐂𝐂𝐔𝐑𝐀𝐂𝐘 & 𝐒𝐄𝐒𝐒𝐈𝐎𝐍 𝐀𝐋𝐄𝐑𝐓𝐒 {ce(E_BELL_GOLD, "🔔")}\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} <b>Recorded Wins (ITM):</b> <code>{acc["wins"]}</code>\n'
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Recorded Losses (OTM):</b> <code>{acc["losses"]}</code>\n'
+            f'{ce(E_TARGET_RING, "🎯")} <b>Calculated Win Rate:</b> <b>{acc["win_rate"]}%</b>\n'
+            f'{ce(E_BELL_GOLD, "🔔")} <b>Session Alerts Status:</b> {alert_status_text}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Your alert preference and win/loss stats are saved permanently in Upstash Redis.</b>'
         )
         kb = InlineKeyboardMarkup([
-            [btn("𝐓𝐎𝐆𝐆𝐋𝐄 𝐀𝐋𝐄𝐑𝐓𝐒", "primary", E_BELL_GOLD, callback_data="toggle_session_alerts")],
+            [btn(toggle_btn_label, toggle_btn_style, toggle_btn_ico, callback_data="toggle_session_alerts")],
+            [btn("𝐌.𝐊 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒", "primary", E_BTN_SESSION_CAL, callback_data="session_timings")],
             [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
-        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML")
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "ai_signals_pro":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_BTN_AI_ROCKET, "🚀")} 𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎 {ce(E_BTN_AI_ROCKET, "🚀")}\n\n'
+            f'{ce(E_FOUR_STARS, "🚀")} 𝐄𝐋𝐄𝐕𝐀𝐓𝐄 𝐘𝐎𝐔𝐑 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐆𝐀𝐌𝐄!\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} <b>Explore AI-assisted trading signals and market insights with our premium signals bot, designed for traders who want a smarter trading experience.</b> {ce(E_LIGHTNING, "⚡")}\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐂𝐄𝐒𝐒:\n'
+            f'{ce(E_MEDAL_RIBBON, "💵")} 𝐒𝐔𝐁𝐒𝐂𝐑𝐈𝐏𝐓𝐈𝐎𝐍 𝐅𝐄𝐄: <b>$20 ONLY</b> {ce(E_DIAMOND, "💎")}\n\n'
+            f'{ce(E_PIN_DOT, "📌")} 𝐇𝐎𝐖 𝐓𝐎 𝐉𝐎𝐈𝐍:\n'
+            f'1. {ce(E_MEDAL_RIBBON, "💳")} <b>Complete your $20 subscription payment.</b>\n'
+            f'2. {ce(E_SEND_PLANE, "🧾")} <b>Send your payment receipt to the owner.</b>\n'
+            f'3. {ce(E_CHECK_GREEN, "✅")} <b>Wait for instant payment verification.</b>\n'
+            f'4. {ce(E_LIGHTNING, "🔓")} <b>Receive full instructions to access the bot!</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐌.𝐊 𝐀𝐈 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐏𝐑𝐎\n'
+            f'{ce(E_FOUR_STARS, "✨")} 𝐒𝐌𝐀𝐑𝐓 𝐈𝐍𝐒𝐈𝐆𝐇𝐓𝐒 • 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐂𝐄𝐒𝐒 {ce(E_FOUR_STARS, "✨")}\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏 𝐎𝐑 𝐑𝐄𝐀𝐃𝐘 𝐓𝐎 𝐏𝐀𝐘?\n'
+            f'<b>Tap the "𝐏𝐀𝐘𝐌𝐄𝐍𝐓" or "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏 𝐋𝐈𝐍𝐊", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐏𝐀𝐘𝐌𝐄𝐍𝐓", "primary", E_MEDAL_RIBBON, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "future_list":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_TARGET_RING, "📋")} 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐈𝐍𝐅𝐎𝐑𝐌𝐀𝐓𝐈𝐎𝐍 & 𝐅𝐔𝐓𝐔𝐑𝐄 𝐋𝐈𝐒𝐓 {ce(E_TARGET_RING, "📋")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Everything you need to master the market — essential insights, asset analysis, and pro guidance all in one place:</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐀𝐒𝐒𝐄𝐓 𝐃𝐈𝐑𝐄𝐂𝐓𝐎𝐑𝐘:\n<b>Explore major currency pairs, OTC assets, and high-yield market instruments.</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "🌍")} 𝐌𝐀𝐑𝐊𝐄𝐓 𝐓𝐈𝐌𝐈𝐍𝐆𝐒:\n<b>Optimize your setups across Asian, London, and New York trading sessions.</b>\n\n'
+            f'{ce(E_FOUR_STARS, "📈")} 𝐏𝐑𝐈𝐂𝐄 𝐀𝐂𝐓𝐈𝐎𝐍 𝐆𝐔𝐈𝐃𝐄:\n<b>Master key chart patterns, market trends, and high-probability price movements.</b>\n\n'
+            f'{ce(E_SHIELD_BLUE, "🛡️")} 𝐑𝐈𝐒𝐊 𝐀𝐖𝐀𝐑𝐄𝐍𝐄𝐒𝐒:\n<b>Implement strict capital protection rules and disciplined decision-making.</b>\n\n'
+            f'{ce(E_STOPWATCH, "⏱")} 𝐄𝐗𝐏𝐈𝐑𝐘 𝐓𝐈𝐌𝐄 𝐆𝐔𝐈𝐃𝐄:\n<b>Understand 1-minute and 5-minute execution strategies and key differences.</b>\n\n'
+            f'{ce(E_MIC_STAGE, "📚")} 𝐏𝐑𝐎 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐓𝐄𝐑𝐌𝐒:\n<b>Learn essential market vocabulary, technical terms, and core definitions.</b>\n\n'
+            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏?\n<b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄", "primary", E_MIC_STAGE, callback_data="trading_guidance")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "personal_sessions":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_CROWN, "👤")} 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 & 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄 {ce(E_CROWN, "👤")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Get exclusive one-to-one personal sessions with M.K TRADER and experience direct mentorship, individual attention & personalized market guidance.</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐎𝐍𝐄-𝐓𝐎-𝐎𝐍𝐄 𝐌𝐄𝐍𝐓𝐎𝐑𝐒𝐇𝐈𝐏\n<b>Enjoy private sessions with direct interaction and personal guidance.</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} 𝐈𝐍𝐃𝐈𝐕𝐈𝐃𝐔𝐀𝐋 𝐌𝐀𝐑𝐊𝐄𝐓 𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒\n<b>Discuss chart patterns, market movements & trading strategies personally.</b>\n\n'
+            f'{ce(E_TARGET_RING, "🎯")} 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋𝐈𝐙𝐄𝐃 𝐒𝐄𝐒𝐒𝐈𝐎𝐍 𝐏𝐋𝐀𝐍\n<b>Sessions arranged according to your availability and learning requirements.</b>\n\n'
+            f'{ce(E_MEDAL_RIBBON, "🧠")} 𝐃𝐈𝐑𝐄𝐂𝐓 𝐏𝐑𝐎𝐅𝐄𝐒𝐒𝐈𝐎𝐍𝐀𝐋 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄\n<b>Get personal attention on trading psychology, discipline & risk management.</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐄𝐗𝐂𝐋𝐔𝐒𝐈𝐕𝐄 𝐕𝐈𝐏 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐀𝐂𝐂𝐄𝐒𝐒\n<b>A private learning experience with direct communication and dedicated mentorship.</b>\n\n'
+            f'{ce(E_FIRE, "🔥")} 𝐘𝐎𝐔𝐑 𝐒𝐄𝐒𝐒𝐈𝐎𝐍. 𝐘𝐎𝐔𝐑 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄. 𝐘𝐎𝐔𝐑 𝐋𝐄𝐀𝐑𝐍𝐈𝐍𝐆.\n\n'
+            f'{ce(E_PIN_DOT, "👇")} 𝐂𝐋𝐈𝐂𝐊 𝐁𝐄𝐋𝐎𝐖 𝐓𝐎 𝐔𝐍𝐋𝐎𝐂𝐊 𝐕𝐈𝐏 𝐃𝐄𝐓𝐀𝐈𝐋𝐒 𝐎𝐑 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐅𝐎𝐑 𝐘𝐎𝐔𝐑 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍:'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐅𝐎𝐑 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CHAT_BUBBLE, url=ADMIN_USERNAME)],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "loss_recovery":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_SHIELD_BADGE, "💸")} 𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 & 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄 {ce(E_SHIELD_BADGE, "💸")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Faced trading losses? Get dedicated one-to-one recovery guidance with M.K TRADER. Review previous trades, understand what went wrong & learn a more disciplined approach before making your next decision.</b>\n\n'
+            f'{ce(E_WARN_TRIANGLE, "📉")} 𝐏𝐑𝐄𝐕𝐈𝐎𝐔𝐒 𝐋𝐎𝐒𝐒 𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒\n<b>• Detailed review of previous trades and mistakes.</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐏𝐋𝐀𝐍𝐍𝐈𝐍𝐆\n<b>• Individual guidance to review your situation and plan your next steps responsibly.</b>\n\n'
+            f'{ce(E_MEDAL_RIBBON, "🧠")} 𝐄𝐌𝐎𝐓𝐈𝐎𝐍𝐀𝐋 𝐂𝐎𝐍𝐓𝐑𝐎𝐋 & 𝐃𝐈𝐒𝐂𝐈𝐏𝐋𝐈𝐍𝐄\n<b>• Learn to avoid revenge trading and impulsive decisions.</b>\n\n'
+            f'{ce(E_SHIELD_BLUE, "🛡️")} 𝐑𝐈𝐒𝐊 𝐌𝐀𝐍𝐀𝐆𝐄𝐌𝐄𝐍𝐓\n<b>• Understand risk limits and protect yourself from further unnecessary exposure.</b>\n\n'
+            f'{ce(E_CROWN, "👤")} 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐕𝐈𝐏 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄\n<b>• Get one-to-one educational support and individual trade reviews.</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 — 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄\n\n'
+            f'{ce(E_PIN_DOT, "👇")} 𝐂𝐋𝐈𝐂𝐊 𝐁𝐄𝐋𝐎𝐖 𝐓𝐎 𝐄𝐗𝐏𝐋𝐎𝐑𝐄 𝐕𝐈𝐏 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐎𝐑 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐓𝐇𝐄 𝐎𝐖𝐍𝐄𝐑'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "how_to_create":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_SEND_PLANE, "🎩")} 𝐇𝐎𝐖 𝐓𝐎 𝐂𝐑𝐄𝐀𝐓𝐄 𝐀𝐍𝐃 𝐕𝐄𝐑𝐈𝐅𝐘 𝐘𝐎𝐔𝐑 𝐀𝐂𝐂𝐎𝐔𝐍𝐓 {ce(E_SEND_PLANE, "🎩")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Follow these simple steps to activate your VIP access:</b>\n\n'
+            f'1. {ce(E_CHECK_GREEN, "✅")} 𝐂𝐑𝐄𝐀𝐓𝐄 𝐀𝐂𝐂𝐎𝐔𝐍𝐓: <b>Register your new account using the secure link provided below.</b>\n\n'
+            f'2. {ce(E_CHECK_GREEN, "✅")} 𝐂𝐎𝐌𝐏𝐋𝐄𝐓𝐄 𝐒𝐄𝐓𝐔𝐏: <b>Finish your profile setup and complete your KYC identity verification.</b>\n\n'
+            f'3. {ce(E_CHECK_GREEN, "✅")} 𝐂𝐎𝐏𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃: <b>Go to your account dashboard and copy your official 8-digit Trader ID.</b>\n\n'
+            f'4. {ce(E_CHECK_GREEN, "✅")} 𝐒𝐔𝐁𝐌𝐈𝐓 𝐅𝐎𝐑 𝐕𝐄𝐑𝐈𝐅𝐈𝐂𝐀𝐓𝐈𝐎𝐍: <b>Tap "𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃" below and submit your ID to the bot.</b>\n\n'
+            f'5. {ce(E_DIAMOND, "💎")} 𝐔𝐍𝐋𝐎𝐂𝐊 𝐕𝐈𝐏 𝐀𝐂𝐂𝐄𝐒𝐒: <b>Once verified by the team, your full VIP membership will be activated automatically!</b>\n\n'
+            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below to message support directly!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "vip_joining":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆 & 𝐄𝐋𝐈𝐆𝐈𝐁𝐈𝐋𝐈𝐓𝐘 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄 {ce(E_DIAMOND, "💎")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Unlock elite financial benefits with M.K VIP Membership:</b>\n\n'
+            f'{ce(E_TARGET_RING, "🎯")} <b>24/7 Private High-Accuracy Signals Feed</b>\n'
+            f'{ce(E_LIGHTNING, "🤖")} <b>Automated AI Trading Bot Full Access</b>\n'
+            f'{ce(E_FOUR_STARS, "📈")} <b>Exclusive Compound Sessions & Mentorship</b>\n\n'
+            f'{ce(E_PIN_DOT, "📌")} 𝐒𝐓𝐄𝐏-𝐁𝐘-𝐒𝐓𝐄𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆 𝐆𝐔𝐈𝐃𝐄:\n\n'
+            f'1. {ce(E_CHECK_GREEN, "✅")} 𝐂𝐑𝐄𝐀𝐓𝐄 𝐀𝐂𝐂𝐎𝐔𝐍𝐓: <b>Register your new account using the secure link provided below.</b>\n\n'
+            f'2. {ce(E_CHECK_GREEN, "✅")} 𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃: <b>Complete profile setup, then tap "𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃" below to submit your 8-digit ID.</b>\n\n'
+            f'3. {ce(E_DIAMOND, "💎")} 𝐈𝐍𝐒𝐓𝐀𝐍𝐓 𝐀𝐂𝐂𝐄𝐒𝐒: <b>Get instant approval and unlock full VIP trading privileges!</b>\n\n'
+            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "success", E_CHECK_GREEN, callback_data="verify_id_vip"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "trading_rules":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_SHIELD_BLUE, "📜")} 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐑𝐔𝐋𝐄𝐒 & 𝐏𝐒𝐘𝐂𝐇𝐎𝐋𝐎𝐆𝐘 𝐆𝐔𝐈𝐃𝐄 {ce(E_SHIELD_BLUE, "📜")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Build a professional trading mindset and protect your capital with core discipline:</b>\n\n'
+            f'{ce(E_MEDAL_RIBBON, "🧠")} 𝐄𝐌𝐎𝐓𝐈𝐎𝐍𝐀𝐋 𝐂𝐎𝐍𝐓𝐑𝐎𝐋: <b>Never trade with revenge mindset after a loss. Stay calm and stick to your strategy.</b>\n\n'
+            f'{ce(E_SHIELD_BLUE, "🛡️")} 𝐓𝐇𝐑𝐄𝐄-𝐋𝐎𝐒𝐒 𝐒𝐓𝐎𝐏 𝐑𝐔𝐋𝐄: <b>If you hit 3 consecutive losses, close your charts immediately and take a break.</b>\n\n'
+            f'{ce(E_TARGET_RING, "🎯")} 𝐃𝐀𝐈𝐋𝐘 𝐓𝐀𝐑𝐆𝐄𝐓 𝐃𝐈𝐒𝐂𝐈𝐏𝐋𝐈𝐍𝐄: <b>Set daily profit goals. Once your target is achieved, stop trading and protect your gains.</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} 𝐂𝐀𝐏𝐈𝐓𝐀𝐋 𝐏𝐑𝐎𝐓𝐄𝐂𝐓𝐈𝐎𝐍: <b>Never risk more than 2% to 5% of your total account balance on a single trade.</b>\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "success", E_DIAMOND, callback_data="vip_joining"),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "mk_premium_vip":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏 𝐌𝐄𝐌𝐁𝐄𝐑𝐒𝐇𝐈𝐏 {ce(E_DIAMOND, "💎")}\n\n'
+            f'{ce(E_SHOOTING_STAR, "✨")} <b>Elevate your trading with exclusive VIP access, high-precision signals, and daily market analysis!</b>\n\n'
+            f'{ce(E_FIRE, "📊")} 𝐕𝐈𝐏 𝐄𝐗𝐂𝐋𝐔𝐒𝐈𝐕𝐄 𝐅𝐄𝐀𝐓𝐔𝐑𝐄𝐒:\n'
+            f'{ce(E_TARGET_RING, "🎯")} <b>Daily 90%+ Accuracy Signal Setups</b>\n'
+            f'{ce(E_FOUR_STARS, "📈")} <b>Private Risk & Money Management Plan</b>\n'
+            f'{ce(E_SHIELD_BLUE, "🛡️")} <b>One-on-One Direct Trading Support</b>\n\n'
+            f'{ce(E_PIN_DOT, "📌")} 𝐒𝐓𝐄𝐏-𝐁𝐘-𝐒𝐓𝐄𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆 𝐆𝐔𝐈𝐃𝐄:\n\n'
+            f'1. {ce(E_CHECK_GREEN, "✅")} 𝐂𝐑𝐄𝐀𝐓𝐄 𝐀𝐂𝐂𝐎𝐔𝐍𝐓: <b>Register your new account using the secure link provided below.</b>\n\n'
+            f'2. {ce(E_CHECK_BLUE, "✅")} 𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃: <b>Complete profile setup, then tap "𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃" below to submit your 8-digit ID.</b>\n\n'
+            f'3. {ce(E_DIAMOND, "💎")} 𝐈𝐍𝐒𝐓𝐀𝐍𝐓 𝐀𝐂𝐂𝐄𝐒𝐒: <b>Get instant approval and unlock full VIP trading privileges!</b>\n\n'
+            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "success", E_CHECK_GREEN, callback_data="verify_id_vip"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "daily_compounding":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_SIREN_ALERT, "🚨")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆 𝐀𝐍𝐍𝐎𝐔𝐍𝐂𝐄𝐌𝐄𝐍𝐓 {ce(E_SIREN_ALERT, "🚨")}\n\n'
+            f'{ce(E_FIRE, "🔥")} 𝐃𝐀𝐈𝐋𝐘 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆 𝐒𝐘𝐒𝐓𝐄𝐌 {ce(E_FIRE, "🔥")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Ready to scale your capital with strict discipline? Join our compounding project today!</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} 𝐒𝐘𝐒𝐓𝐄𝐌 𝐑𝐔𝐋𝐄𝐒:\n'
+            f'{ce(E_WARN_TRIANGLE, "❌")} <b>No random entries & zero overtrading</b>\n'
+            f'{ce(E_TARGET_RING, "🎯")} <b>Accurate entry selection & risk control</b>\n'
+            f'{ce(E_FOUR_STARS, "📈")} <b>Profit lock & capital growth strategy</b>\n'
+            f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Strict discipline & planned execution</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} 𝐖𝐇𝐀𝐓 𝐘𝐎𝐔 𝐖𝐈𝐋𝐋 𝐆𝐄𝐓:\n'
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Daily high-accuracy signal setups</b>\n'
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Professional risk control protocols</b>\n'
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Structured step-by-step compounding plan</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} <b>VIP access to private compounding group included</b>\n'
+            f'{ce(E_FIRE, "🔥")} <b>Only serious traders should join this project</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "🌐")} 𝐇𝐎𝐖 𝐓𝐎 𝐉𝐎𝐈𝐍 𝐓𝐇𝐈𝐒 𝐏𝐑𝐎𝐉𝐄𝐂𝐓:\n\n'
+            f'1. {ce(E_LINK_CHAIN, "🔗")} 𝐑𝐄𝐆𝐈𝐒𝐓𝐄𝐑 𝐘𝐎𝐔𝐑 𝐀𝐂𝐂𝐎𝐔𝐍𝐓:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
+            f'2. {ce(E_CHECK_GREEN, "✅")} 𝐃𝐄𝐏𝐎𝐒𝐈𝐓 & 𝐒𝐄𝐍𝐃 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃: <b>Tap the "𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃" button below!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_compound"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "tour_challenge":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_SIREN_ALERT, "🚨")} 𝐈𝐌𝐏𝐎𝐑𝐓𝐀𝐍𝐓 𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓 𝐀𝐍𝐍𝐎𝐔𝐍𝐂𝐄𝐌𝐄𝐍𝐓 {ce(E_SIREN_ALERT, "🚨")}\n\n'
+            f'{ce(E_TROPHY_CUP, "🤑")} 𝐒𝐓𝐀𝐑𝐓: $𝟑𝟎  ➔  {ce(E_TARGET_RING, "🎯")} 𝐓𝐀𝐑𝐆𝐄𝐓: $𝟓𝟎𝟎 𝐈𝐍 (𝟕-𝐃𝐀𝐘 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄)\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Think you have strong trading skills? Join our exclusive 7-day challenge and grow your capital!</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} 𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓 𝐑𝐔𝐋𝐄𝐒:\n'
+            f'{ce(E_FOUR_STARS, "↗️")} <b>Starting balance: $30</b>\n'
+            f'{ce(E_TARGET_RING, "🎯")} <b>Target balance: $500</b>\n'
+            f'{ce(E_STOPWATCH, "⏱")} <b>Duration: 7 days</b>\n'
+            f'{ce(E_SHIELD_BLUE, "🛡️")} <b>Screenshot proof of progress required</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} 𝐖𝐇𝐀𝐓 𝐘𝐎𝐔 𝐖𝐈𝐋𝐋 𝐆𝐄𝐓:\n'
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Exclusive 7-day challenge signals</b>\n'
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Direct account growth guidance</b>\n'
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Private community support</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} <b>VIP access to private signals included</b>\n'
+            f'{ce(E_FIRE, "🔥")} <b>Only serious traders should join this challenge</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "🌐")} 𝐇𝐎𝐖 𝐓𝐎 𝐉𝐎𝐈𝐍 𝐓𝐇𝐈𝐒 𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓:\n\n'
+            f'1. {ce(E_LINK_CHAIN, "🔗")} 𝐑𝐄𝐆𝐈𝐒𝐓𝐄𝐑 𝐘𝐎𝐔𝐑 𝐀𝐂𝐂𝐎𝐔𝐍𝐓:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
+            f'2. {ce(E_CHECK_GREEN, "✅")} 𝐃𝐄𝐏𝐎𝐒𝐈𝐓 $𝟑𝟎 & 𝐒𝐄𝐍𝐃 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃: <b>Tap the "𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃" button below!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_tournament"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "session_timings":
+        tm_ico = ce(E_STOPWATCH, "🕒")
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_BEACON_RED, "🗓")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐃𝐀𝐈𝐋𝐘 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 𝐓𝐈𝐌𝐈𝐍𝐆𝐒 {ce(E_BEACON_RED, "🗓")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Follow our official trading timeline to stay active and join every live setup on time:</b>\n\n'
+            f'{ce(E_FOUR_STARS, "☀️")} 𝟏𝐒𝐓 — 𝐌𝐎𝐑𝐍𝐈𝐍𝐆 𝐏𝐔𝐁𝐋𝐈𝐂 𝐒𝐄𝐒𝐒𝐈𝐎𝐍\n'
+            f'{tm_ico} 𝐓𝐈𝐌𝐄: <b>11:00 AM</b>\n<b>• Live Market Trends & Free Public Signals</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝟐𝐍𝐃 — 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏 𝐒𝐄𝐒𝐒𝐈𝐎𝐍\n'
+            f'{tm_ico} 𝐓𝐈𝐌𝐄: <b>01:00 PM</b>\n<b>• High-Accuracy Signals & Private VIP Guidance</b>\n\n'
+            f'{ce(E_TROPHY_CUP, "🤑")} 𝟑𝐑𝐃 — 𝟕-𝐃𝐀𝐘 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐂𝐇𝐀𝐋𝐋𝐄𝐍𝐆𝐄\n'
+            f'{ce(E_TARGET_RING, "🎯")} 𝐓𝐀𝐑𝐆𝐄𝐓: $𝟑𝟎 ➔ $𝟓𝟎𝟎\n'
+            f'{tm_ico} 𝐓𝐈𝐌𝐄: <b>04:00 PM</b>\n<b>• Step-By-Step Account Growth Challenge Signals</b>\n\n'
+            f'{ce(E_FOUR_STARS, "📈")} 𝟒𝐓𝐇 — 𝐃𝐀𝐈𝐋𝐘 𝟑-𝐒𝐓𝐄𝐏 𝐂𝐎𝐌𝐏𝐎𝐔𝐍𝐃𝐈𝐍𝐆\n'
+            f'{tm_ico} 𝐓𝐈𝐌𝐄: <b>07:00 PM</b>\n<b>• Exclusive High-Yield Compounding Session</b>\n\n'
+            f'{ce(E_MOON_STARS, "🌙")} 𝟓𝐓𝐇 — 𝐍𝐈𝐆𝐇𝐓 𝐏𝐔𝐁𝐋𝐈𝐂 𝐒𝐄𝐒𝐒𝐈𝐎𝐍\n'
+            f'{tm_ico} 𝐓𝐈𝐌𝐄: <b>09:00 PM</b>\n<b>• Night Market Analysis & Free Signal Updates</b>\n\n'
+            f'{ce(E_FIRE, "🔥")} 𝟔𝐓𝐇 — 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏 𝐒𝐄𝐒𝐒𝐈𝐎𝐍\n'
+            f'{tm_ico} 𝐓𝐈𝐌𝐄: <b>11:00 PM</b>\n<b>• Late Night VIP Signal Blast & Account Support</b>\n\n'
+            f'{ce(E_BEACON_RED, "🔔")} 𝐍𝐎𝐓𝐈𝐅𝐈𝐂𝐀𝐓𝐈𝐎𝐍 𝐀𝐋𝐄𝐑𝐓: <b>Turn on channel notifications to receive instant alerts before each session goes live!</b>\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct support!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐉𝐎𝐈𝐍 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "acc_deleting":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_WARN_TRIANGLE, "🗑️")} 𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐃𝐄𝐋𝐄𝐓𝐈𝐎𝐍 & 𝐑𝐄𝐒𝐄𝐓 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄 {ce(E_WARN_TRIANGLE, "🗑️")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Follow these secure steps to close or reset your trading account:</b>\n\n'
+            f'1. {ce(E_CHECK_GREEN, "✅")} 𝐂𝐋𝐄𝐀𝐑 𝐁𝐀𝐋𝐀𝐍𝐂𝐄: <b>Check your active balance and clear all pending financial transactions.</b>\n\n'
+            f'2. {ce(E_SHOOTING_STAR, "📊")} 𝐑𝐄𝐕𝐈𝐄𝐖 𝐃𝐀𝐓𝐀: <b>Note that closing your account will permanently reset your trading history.</b>\n\n'
+            f'3. {ce(E_WARN_TRIANGLE, "❌")} 𝐃𝐄𝐋𝐄𝐓𝐄 𝐀𝐂𝐂𝐎𝐔𝐍𝐓: <b>Go to Profile Settings {ce(E_PIN_DOT, "➡️")} Delete Account, or contact official platform support if unavailable.</b>\n\n'
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐒𝐄𝐂𝐔𝐑𝐈𝐓𝐘 𝐖𝐀𝐑𝐍𝐈𝐍𝐆: <b>Never share your passwords or verification codes with anyone under any circumstances!</b>\n\n'
+            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐇𝐎𝐖 𝐓𝐎 𝐉𝐎𝐈𝐍 𝐕𝐈𝐏", "primary", E_DIAMOND, callback_data="vip_joining")],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "acc_creation_guidance":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_SHOOTING_STAR, "📖")} 𝐀𝐂𝐂𝐎𝐔𝐍𝐓 𝐂𝐑𝐄𝐀𝐓𝐈𝐎𝐍 𝐖𝐀𝐋𝐊𝐓𝐇𝐑𝐎𝐔𝐆𝐇 {ce(E_SHOOTING_STAR, "📖")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Follow this detailed guide to ensure seamless identity verification:</b>\n\n'
+            f'1. {ce(E_CHECK_GREEN, "✅")} 𝐀𝐂𝐂𝐄𝐒𝐒 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐏𝐎𝐑𝐓𝐀𝐋: <b>Open the official registration page using the secure link provided below.</b>\n\n'
+            f'2. {ce(E_CHECK_GREEN, "✅")} 𝐄𝐍𝐓𝐄𝐑 𝐀𝐂𝐂𝐔𝐑𝐀𝐓𝐄 𝐃𝐄𝐓𝐀𝐈𝐋𝐒: <b>Input your real details matching your legal government ID to prevent verification issues.</b>\n\n'
+            f'3. {ce(E_CHECK_GREEN, "✅")} 𝐒𝐀𝐕𝐄 𝐘𝐎𝐔𝐑 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃: <b>Complete your profile confirmation and copy your unique 8-digit Trader ID.</b>\n\n'
+            f'4. {ce(E_CHECK_GREEN, "✅")} 𝐒𝐔𝐁𝐌𝐈𝐓 𝐅𝐎𝐑 𝐕𝐄𝐑𝐈𝐅𝐈𝐂𝐀𝐓𝐈𝐎𝐍: <b>Tap the "𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃" below and send your ID directly into the bot.</b>\n\n'
+            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "trading_guidance":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_MIC_STAGE, "📚")} 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐄𝐃𝐔𝐂𝐀𝐓𝐈𝐎𝐍 & 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄 𝐇𝐔𝐁 {ce(E_MIC_STAGE, "📚")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Master the fundamentals of digital trading with professional insights:</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} 𝐌𝐀𝐑𝐊𝐄𝐓 𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒 & 𝐎𝐓𝐂 𝐒𝐈𝐆𝐍𝐀𝐋𝐒: <b>Master candlestick patterns, market trends, support/resistance, and live OTC setups.</b>\n\n'
+            f'{ce(E_SHIELD_BLUE, "🛡️")} 𝐑𝐈𝐒𝐊 𝐌𝐀𝐍𝐀𝐆𝐄𝐌𝐄𝐍𝐓 & 𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘: <b>Apply strict capital protection rules, loss recovery strategies, and emotional discipline.</b>\n\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆 & 𝐄𝐋𝐈𝐓𝐄 𝐀𝐂𝐂𝐄𝐒𝐒: <b>Unlock 24/7 high-accuracy signals, automated AI bot access, and exclusive trading setups.</b>\n\n'
+            f'{ce(E_CROWN, "👤")} 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒 & 𝐌𝐄𝐍𝐓𝐎𝐑𝐒𝐇𝐈𝐏: <b>Get private 1-on-1 guidance, customized session planning, and direct account support.</b>\n\n'
+            f'{ce(E_CHECK_GREEN, "💡")} 𝐃𝐄𝐌𝐎 𝐏𝐑𝐀𝐂𝐓𝐈𝐂𝐄 & 𝐓𝐑𝐀𝐃𝐈𝐍𝐆 𝐓𝐑𝐀𝐏𝐒: <b>Refine strategies safely while avoiding revenge trading, greed, and market pitfalls.</b>\n\n'
+            f'{ce(E_STOPWATCH, "🔮")} 𝐅𝐔𝐓𝐔𝐑𝐄 𝐋𝐈𝐒𝐓 & 𝐀𝐃𝐕𝐀𝐍𝐂𝐄𝐃 𝐓𝐎𝐎𝐋𝐒: <b>Explore market session timings, OTC asset directories, and technical expiry strategies.</b>\n\n'
+            f'{ce(E_PIN_DOT, "👇")} 𝐒𝐄𝐋𝐄𝐂𝐓 𝐀𝐍𝐘 𝐎𝐏𝐓𝐈𝐎𝐍 𝐅𝐑𝐎𝐌 𝐓𝐇𝐄 𝐌𝐄𝐍𝐔 𝐁𝐄𝐋𝐎𝐖:'
+        )
+        kb = InlineKeyboardMarkup([
+            [
+                btn("𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "success", E_DIAMOND, callback_data="vip_joining"),
+                btn("𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍𝐒", "primary", E_CROWN, callback_data="personal_sessions"),
+            ],
+            [
+                btn("𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘", "danger", E_SHIELD_BADGE, callback_data="loss_recovery"),
+                btn("𝐎𝐓𝐂 𝐒𝐈𝐆𝐍𝐀𝐋𝐒", "primary", E_FIRE, callback_data="otc_live"),
+            ],
+            [
+                btn("𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒", "success", E_FOUR_STARS, callback_data="analysis_signals"),
+                btn("𝐅𝐔𝐓𝐔𝐑𝐄", "primary", E_STOPWATCH, callback_data="future_signals"),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+    elif data == "tournament_joining":
+        resp_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{ce(E_TROPHY_CUP, "🏆")} 𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓 𝐉𝐎𝐈𝐍𝐈𝐍𝐆 & 𝐏𝐑𝐈𝐙𝐄𝐒 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄 {ce(E_TROPHY_CUP, "🏆")}\n\n'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Participate in official platform trading tournaments to win massive cash prizes:</b>\n\n'
+            f'{ce(E_CHECK_GREEN, "✅")} 𝐄𝐋𝐈𝐆𝐈𝐁𝐈𝐋𝐈𝐓𝐘 & 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍: <b>Check requirements and register your account via our official broker link.</b>\n\n'
+            f'{ce(E_SHOOTING_STAR, "📊")} 𝐒𝐓𝐑𝐀𝐓𝐄𝐆𝐘 & 𝐀𝐃𝐌𝐈𝐍 𝐒𝐔𝐏𝐏𝐎𝐑𝐓: <b>Get direct guidance, specialized tournament setups, and competition tips.</b>\n\n'
+            f'{ce(E_MEDAL_RIBBON, "🏆")} 𝐂𝐀𝐒𝐇 𝐏𝐑𝐈𝐙𝐄 𝐏𝐎𝐎𝐋: <b>Compete on leaderboards and secure top positions for exclusive reward distribution.</b>\n\n'
+            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
+            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_GREEN, "✅")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
+            [
+                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_tournament"),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            ],
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        ])
+        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data in ["signal_win", "signal_loss"]:
         if data == "signal_win":
             get_next_count(WIN_COUNTER_KEY)
+            result_title = f'{ce(E_TROPHY_CUP, "🎉")} 𝐂𝐎𝐍𝐆𝐑𝐀𝐓𝐔𝐋𝐀𝐓𝐈𝐎𝐍𝐒! 𝐏𝐑𝐎𝐅𝐈𝐓 𝐑𝐄𝐂𝐎𝐑𝐃𝐄𝐃 (𝐖𝐈𝐍 {ce(E_CHECK_GREEN, "🏆")})'
         else:
             get_next_count(LOSS_COUNTER_KEY)
+            result_title = f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐍𝐄𝐄𝐃𝐄𝐃 - 𝐑𝐄𝐂𝐎𝐕𝐄𝐑 𝐈𝐍 𝐍𝐄𝐗𝐓 𝐒𝐄𝐒𝐒𝐈𝐎𝐍'
+
         acc = get_accuracy_summary()
-        kb = InlineKeyboardMarkup([[btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")]])
-        await context.bot.edit_message_text(f'<b>Updated Accuracy:</b> <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>', chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML")
+        feedback_text = (
+            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+            f'{result_title}\n\n'
+            f'{ce(E_CHECK_GREEN, "✅")} 𝐅𝐄𝐄𝐃𝐁𝐀𝐂𝐊 𝐑𝐄𝐂𝐄𝐈𝐕𝐄𝐃 𝐒𝐔𝐂𝐂𝐄𝐒𝐒𝐅𝐔𝐋𝐋𝐘!\n'
+            f'<b>Updated Accuracy:</b> <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>\n'
+            f'<b>Thank you for helping us track signal accuracy and improve community performance.</b>'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
+        ])
+        await context.bot.edit_message_text(feedback_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "back_home":
-        await context.bot.edit_message_text(build_welcome_message(user_display), chat_id=chat_id, message_id=message_id, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
+        welcome_text = build_welcome_message(user_display)
+        await context.bot.edit_message_text(welcome_text, chat_id=chat_id, message_id=message_id, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
     elif data == "back_home_delete":
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=message_id)
-        except Exception:
-            pass
-
-    else:
-        await context.bot.send_message(
-            chat_id=chat_id,
-            text=f'{ce(E_CROWN, "👑")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓\n\n{ce(E_LINK_CHAIN, "🔗")} <b>Official Link:</b> {QUOTEX_LINK}',
-            reply_markup=InlineKeyboardMarkup([[btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")]]),
-            parse_mode="HTML",
-            disable_web_page_preview=True
-        )
+        except Exception as e:
+            logging.error(f"Delete message error: {e}")
 
 
+# Vercel Serverless Webhook Handler
 class handler(BaseHTTPRequestHandler):
     def do_POST(self):
         content_length = int(self.headers.get('Content-Length', 0))
         post_data = self.rfile.read(content_length)
+
         try:
             json_data = json.loads(post_data.decode('utf-8'))
 
             async def process():
                 application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
+
                 conv_handler = ConversationHandler(
-                    entry_points=[CallbackQueryHandler(verify_id_start_handler, pattern="^verify_id_(vip|compound|tournament|all)$")],
-                    states={WAITING_FOR_TRADER_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_trader_id_handler)]},
+                    entry_points=[
+                        CallbackQueryHandler(
+                            verify_id_start_handler,
+                            pattern="^verify_id_(vip|compound|tournament|all)$"
+                        ),
+                    ],
+                    states={
+                        WAITING_FOR_TRADER_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_trader_id_handler)]
+                    },
                     fallbacks=[CallbackQueryHandler(cancel_verification, pattern="^back_home$")]
                 )
                 application.add_handler(conv_handler)
+
                 application.add_handler(ChatJoinRequestHandler(handle_join_request))
                 application.add_handler(CommandHandler("start", start_command))
                 application.add_handler(CommandHandler("set_hook", set_hook_command))
@@ -1353,13 +2075,21 @@ class handler(BaseHTTPRequestHandler):
                 application.add_handler(CommandHandler("send_btn", send_btn_command))
                 application.add_handler(CallbackQueryHandler(verify_id_choose_handler, pattern="^verify_id_choose$"))
                 application.add_handler(CallbackQueryHandler(button_callback_handler))
-                application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST | filters.UpdateType.EDITED_CHANNEL_POST, forward_channel_posts))
+                application.add_handler(
+                    MessageHandler(
+                        filters.UpdateType.CHANNEL_POST | filters.UpdateType.EDITED_CHANNEL_POST,
+                        forward_channel_posts
+                    )
+                )
                 application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, global_text_handler))
 
                 async with application:
-                    await application.process_update(Update.de_json(json_data, application.bot))
+                    await application.process_update(
+                        Update.de_json(json_data, application.bot)
+                    )
 
             asyncio.run(process())
+
             self.send_response(200)
             self.end_headers()
             self.wfile.write(b'OK')
