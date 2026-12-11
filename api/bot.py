@@ -6,6 +6,7 @@ import json
 import html
 import random
 import urllib.request
+import urllib.parse
 from http.server import BaseHTTPRequestHandler
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -75,8 +76,9 @@ ACCESS_TARGETS = {
 }
 
 # Upstash Redis Settings (Vercel Environment Variables mein set karein)
-UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
-UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
+_RAW_REDIS_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().strip("[]\"'").strip().rstrip("/")
+UPSTASH_REDIS_REST_URL = _RAW_REDIS_URL
+UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip().strip("[]\"'").strip()
 LAST_REDIS_ERROR = ""
 # ==========================================
 
