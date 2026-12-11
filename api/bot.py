@@ -234,11 +234,11 @@ def btn(text: str, style: str = "primary", emoji_id: str = None, url: str = None
 
 
 def _key_to_redis_and_file(key_or_file: str):
-    if "join" in key_or_file:
+    if key_or_file == JOIN_COUNTER_KEY or "join" in key_or_file:
         return JOIN_COUNTER_KEY, JOIN_COUNTER_FILE
-    if "win" in key_or_file:
+    if key_or_file == WIN_COUNTER_KEY or "win" in key_or_file:
         return WIN_COUNTER_KEY, WIN_COUNTER_FILE
-    if "loss" in key_or_file:
+    if key_or_file == LOSS_COUNTER_KEY or "loss" in key_or_file:
         return LOSS_COUNTER_KEY, LOSS_COUNTER_FILE
     return START_COUNTER_KEY, START_COUNTER_FILE
 
@@ -460,8 +460,8 @@ def toggle_user_alerts(user_id: int) -> bool:
 
 
 def get_accuracy_summary() -> dict:
-    wins = get_current_count(WIN_COUNTER_FILE)
-    losses = get_current_count(LOSS_COUNTER_FILE)
+    wins = get_current_count(WIN_COUNTER_KEY)
+    losses = get_current_count(LOSS_COUNTER_KEY)
     total = wins + losses
     win_rate = round((wins / total) * 100, 1) if total > 0 else 88.5
     return {"wins": wins, "losses": losses, "total": total, "win_rate": win_rate}
@@ -599,10 +599,10 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             channel_name = update.effective_chat.title or "Unknown Channel"
 
         if "Join Request" in source_action:
-            count_val = get_next_count(JOIN_COUNTER_FILE)
+            count_val = get_next_count(JOIN_COUNTER_KEY)
             count_label = f'{ce(E_START_STATS, "📊")} 𝐑𝐞𝐪𝐮𝐞𝐬𝐭𝐬'
         else:
-            count_val = get_next_count(START_COUNTER_FILE)
+            count_val = get_next_count(START_COUNTER_KEY)
             count_label = f'{ce(E_START_STATS, "📊")} 𝐒𝐭𝐚𝐫𝐭𝐬'
 
         pkt_time = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
@@ -1030,8 +1030,8 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     save_user_id(user.id)
     total_users = get_total_users()
-    start_count = get_current_count(START_COUNTER_FILE)
-    join_count = get_current_count(JOIN_COUNTER_FILE)
+    start_count = get_current_count(START_COUNTER_KEY)
+    join_count = get_current_count(JOIN_COUNTER_KEY)
     acc = get_accuracy_summary()
     redis_ok = redis_enabled()
     storage_mode = "Upstash Redis (Permanent)" if redis_ok else "Temporary (/tmp) - Set Redis Env Vars!"
@@ -1117,18 +1117,100 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-# Automatic Forwarder from Upcoming Postings Channel
+# Admin Custom Button Broadcast Command:
+# Usage: /send_btn Message text | Button 1 Text | https://link1 | Button 2 Text | https://link2
+async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if not user or user.id != ADMIN_USER_ID:
+        return
+
+    save_user_id(user.id)
+    users = list(get_all_users())
+    if not users:
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>No saved users found yet.</b>',
+            parse_mode="HTML"
+        )
+        return
+
+    payload_str = update.message.text.partition(" ")[2].strip() if " " in (update.message.text or "") else ""
+    parts = [p.strip() for p in payload_str.split("|")] if payload_str else []
+
+    if len(parts) < 3 or not parts[0]:
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b>\n'
+            f'<code>/send_btn Your message here | JOIN CHANNEL | https://t.me/... | CONTACT OWNER | https://t.me/MK_TRADER586</code>',
+            parse_mode="HTML"
+        )
+        return
+
+    msg_text = parts[0]
+    btn_rows = []
+    idx = 1
+    while idx + 1 < len(parts):
+        b_label = parts[idx]
+        b_url = parts[idx + 1]
+        if b_label and (b_url.startswith("https://") or b_url.startswith("http://") or b_url.startswith("tg://")):
+            btn_rows.append([btn(b_label, "success", E_DIAMOND, url=b_url)])
+        idx += 2
+
+    if not btn_rows:
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Please provide valid URLs starting with https:// or http://</b>',
+            parse_mode="HTML"
+        )
+        return
+
+    kb = InlineKeyboardMarkup(btn_rows)
+    success = 0
+    failed = 0
+
+    for uid in users:
+        try:
+            await context.bot.send_message(
+                chat_id=uid,
+                text=msg_text,
+                reply_markup=kb,
+                parse_mode="HTML",
+                disable_web_page_preview=True
+            )
+            success += 1
+            await asyncio.sleep(0.02)
+        except Exception:
+            try:
+                await context.bot.send_message(
+                    chat_id=uid,
+                    text=html.escape(msg_text),
+                    reply_markup=kb,
+                    parse_mode="HTML",
+                    disable_web_page_preview=True
+                )
+                success += 1
+            except Exception:
+                failed += 1
+
+    await update.message.reply_text(
+        f'{ce(E_CHECK_GREEN, "✅")} <b>Button Broadcast Sent!</b>\n\n'
+        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Targets:</b> <code>{len(users)}</code>\n'
+        f'{ce(E_SEND_PLANE, "📨")} <b>Success:</b> <code>{success}</code>\n'
+        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Failed:</b> <code>{failed}</code>',
+        parse_mode="HTML"
+    )
+
+
+# Automatic Forwarder from Broadcast Channel
 async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         message = update.channel_post or update.edited_channel_post
-        if message and message.chat.id == BROADCAST_CHANNEL_ID:
-            users = get_all_users()
+        if message and int(message.chat.id) == int(BROADCAST_CHANNEL_ID):
+            users = list(get_all_users())
             for uid in users:
                 try:
                     await context.bot.copy_message(
                         chat_id=uid,
                         from_chat_id=message.chat.id,
-                        message_id=message.message_id
+                        message_id=message.message_id,
+                        reply_markup=message.reply_markup
                     )
                     await asyncio.sleep(0.01)
                 except Exception as ex:
@@ -1885,10 +1967,10 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
 
     elif data in ["signal_win", "signal_loss"]:
         if data == "signal_win":
-            get_next_count(WIN_COUNTER_FILE)
+            get_next_count(WIN_COUNTER_KEY)
             result_title = f'{ce(E_TROPHY_CUP, "🎉")} 𝐂𝐎𝐍𝐆𝐑𝐀𝐓𝐔𝐋𝐀𝐓𝐈𝐎𝐍𝐒! 𝐏𝐑𝐎𝐅𝐈𝐓 𝐑𝐄𝐂𝐎𝐑𝐃𝐄𝐃 (𝐖𝐈𝐍 {ce(E_CHECK_GREEN, "🏆")})'
         else:
-            get_next_count(LOSS_COUNTER_FILE)
+            get_next_count(LOSS_COUNTER_KEY)
             result_title = f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐍𝐄𝐄𝐃𝐄𝐃 - 𝐑𝐄𝐂𝐎𝐕𝐄𝐑 𝐈𝐍 𝐍𝐄𝐗𝐓 𝐒𝐄𝐒𝐒𝐈𝐎𝐍'
 
         acc = get_accuracy_summary()
@@ -1953,6 +2035,7 @@ class handler(BaseHTTPRequestHandler):
                 application.add_handler(CommandHandler("session_alert", session_alert_command))
                 application.add_handler(CommandHandler("stats", stats_command))
                 application.add_handler(CommandHandler("broadcast", broadcast_command))
+                application.add_handler(CommandHandler("send_btn", send_btn_command))
                 application.add_handler(CallbackQueryHandler(verify_id_choose_handler, pattern="^verify_id_choose$"))
                 application.add_handler(CallbackQueryHandler(button_callback_handler))
                 application.add_handler(
