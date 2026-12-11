@@ -31,6 +31,7 @@ logging.basicConfig(
 TELEGRAM_BOT_TOKEN = "8744737316:AAF0YPxMENAUF8RY0OwnhDHhoESJ-Aytsc4"
 BOT_NAME = "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓"
 BOT_USERNAME = "@MK_TRADER_OFFICIAL_BOT"
+WEBHOOK_URL = "https://mk-official-bot.vercel.app/api/bot"
 LOG_CHANNEL_ID = -1003724080321
 VERIFY_CHANNEL_ID = -1003873965542
 BROADCAST_CHANNEL_ID = -1003770321016
@@ -74,8 +75,9 @@ ACCESS_TARGETS = {
 }
 
 # Upstash Redis Settings (Vercel Environment Variables mein set karein)
-UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").rstrip("/")
-UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "")
+UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
+UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
+LAST_REDIS_ERROR = ""
 # ==========================================
 
 # Custom Emoji IDs
@@ -195,7 +197,9 @@ def redis_enabled() -> bool:
 
 
 def redis_cmd(args: list):
+    global LAST_REDIS_ERROR
     if not redis_enabled():
+        LAST_REDIS_ERROR = "Missing UPSTASH_REDIS_REST_URL or UPSTASH_REDIS_REST_TOKEN"
         return None
     url = UPSTASH_REDIS_REST_URL
     payload = json.dumps(args).encode("utf-8")
@@ -212,10 +216,13 @@ def redis_cmd(args: list):
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             if "error" in data and data["error"]:
+                LAST_REDIS_ERROR = str(data["error"])
                 logging.error(f"Upstash Redis error: {data['error']}")
                 return None
+            LAST_REDIS_ERROR = ""
             return data.get("result")
     except Exception as e:
+        LAST_REDIS_ERROR = str(e)
         logging.error(f"Upstash Redis request error: {e}")
         return None
 
@@ -778,6 +785,34 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Admin Webhook Setup Command (/set_hook)
+async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if not user or user.id != ADMIN_USER_ID:
+        return
+    save_user_id(user.id)
+    target_url = context.args[0].strip() if context.args else WEBHOOK_URL
+    allowed = json.dumps(["message", "callback_query", "chat_join_request", "channel_post", "edited_channel_post"])
+    api_url = (
+        f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/setWebhook"
+        f"?url={urllib.parse.quote(target_url, safe='')}&allowed_updates={urllib.parse.quote(allowed, safe='')}"
+    )
+    try:
+        with urllib.request.urlopen(api_url, timeout=10) as resp:
+            res_text = resp.read().decode("utf-8")
+        await update.message.reply_text(
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Webhook Updated!</b>\n'
+            f'<b>URL:</b> <code>{html.escape(target_url)}</code>\n'
+            f'<b>Response:</b> <code>{html.escape(res_text)}</code>',
+            parse_mode="HTML"
+        )
+    except Exception as e:
+        await update.message.reply_text(
+            f'{ce(E_WARN_TRIANGLE, "❌")} <b>Webhook Error:</b> <code>{html.escape(str(e))}</code>',
+            parse_mode="HTML"
+        )
+
+
 # Channel Command Handler (/channel)
 async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
@@ -1035,6 +1070,7 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     acc = get_accuracy_summary()
     redis_ok = redis_enabled()
     storage_mode = "Upstash Redis (Permanent)" if redis_ok else "Temporary (/tmp) - Set Redis Env Vars!"
+    err_line = f'\n{ce(E_WARN_TRIANGLE, "⚠️")} <b>Redis Note:</b> <code>{html.escape(LAST_REDIS_ERROR)}</code>' if LAST_REDIS_ERROR else ""
 
     stats_text = (
         f'{ce(E_SHOOTING_STAR, "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce(E_SHOOTING_STAR, "📊")}\n\n'
@@ -1042,7 +1078,7 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f'{ce(E_LIGHTNING, "🚀")} <b>Total /start Count:</b> <code>{start_count}</code>\n'
         f'{ce(E_TARGET_RING, "📢")} <b>Total Join Requests:</b> <code>{join_count}</code>\n'
         f'{ce(E_CHECK_GREEN, "✅")} <b>Signal Accuracy:</b> <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>\n'
-        f'{ce(E_SHIELD_BLUE, "💾")} <b>Storage Mode:</b> <b>{html.escape(storage_mode)}</b>\n\n'
+        f'{ce(E_SHIELD_BLUE, "💾")} <b>Storage Mode:</b> <b>{html.escape(storage_mode)}</b>{err_line}\n\n'
         f'{ce(E_CHECK_GREEN, "🤖")} <b>Bot Status:</b> <b>Online & Running</b> {ce(E_FOUR_STARS, "🟢")}'
     )
     await update.message.reply_text(stats_text, parse_mode="HTML")
@@ -2025,6 +2061,7 @@ class handler(BaseHTTPRequestHandler):
 
                 application.add_handler(ChatJoinRequestHandler(handle_join_request))
                 application.add_handler(CommandHandler("start", start_command))
+                application.add_handler(CommandHandler("set_hook", set_hook_command))
                 application.add_handler(CommandHandler("channel", channel_command))
                 application.add_handler(CommandHandler("signals", signals_command))
                 application.add_handler(CommandHandler("vip", vip_command))
