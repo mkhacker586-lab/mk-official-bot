@@ -6,15 +6,8 @@ import json
 import html
 import random
 import urllib.request
-import urllib.parse
 from http.server import BaseHTTPRequestHandler
-from telegram import (
-    Update,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    ReplyKeyboardMarkup,
-    KeyboardButton,
-)
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application,
     ContextTypes,
@@ -81,19 +74,9 @@ ACCESS_TARGETS = {
     },
 }
 
-
-def _clean_redis_url(raw_url: str) -> str:
-    val = (raw_url or "").strip().strip('"').strip("'").lstrip("[").rstrip("]").strip()
-    return val.rstrip("/")
-
-
-def _clean_redis_token(raw_token: str) -> str:
-    return (raw_token or "").strip().strip('"').strip("'").strip()
-
-
-# Upstash Redis Settings
-UPSTASH_REDIS_REST_URL = _clean_redis_url(os.environ.get("UPSTASH_REDIS_REST_URL", ""))
-UPSTASH_REDIS_REST_TOKEN = _clean_redis_token(os.environ.get("UPSTASH_REDIS_REST_TOKEN", ""))
+# Upstash Redis Settings (Vercel Environment Variables mein set karein)
+UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
+UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
 LAST_REDIS_ERROR = ""
 # ==========================================
 
@@ -129,6 +112,7 @@ E_SOON_BADGE = "5440621591387980068"
 E_SWIRL_BLUE = "5188481279963715781"
 E_CHECK_GREEN = "5206607081334906820"
 
+# Updated IDs from latest screenshots
 E_BTN_OTC_BARS = "5231200819986047254"
 E_BTN_SESSION_CAL = "5413879192267805083"
 E_BTN_RULES_PIN = "5397782960512444700"
@@ -166,6 +150,7 @@ LOSS_COUNTER_KEY = "mk_bot:signal_losses"
 ALERTS_OPT_OUT_KEY = "mk_bot:alerts_off_users"
 VERIFIED_USERS_HASH_KEY = "mk_bot:verified_traders"
 
+# Fallback /tmp paths
 JOIN_COUNTER_FILE = "/tmp/join_counter_mk.txt"
 START_COUNTER_FILE = "/tmp/start_counter_mk.txt"
 USERS_DB_FILE = "/tmp/users_db_mk.json"
@@ -207,40 +192,19 @@ FUTURE_ASSETS_POOL = [
 ]
 
 
-def is_admin(user_id: int) -> bool:
-    return bool(user_id) and int(user_id) == int(ADMIN_USER_ID)
-
-
-def admin_left_keyboard():
-    return ReplyKeyboardMarkup(
-        [
-            [KeyboardButton("📊 /stats"), KeyboardButton("🔗 /set_hook")],
-        ],
-        resize_keyboard=True,
-        is_persistent=True,
-    )
-
-
 def redis_enabled() -> bool:
-    return bool(
-        UPSTASH_REDIS_REST_URL
-        and UPSTASH_REDIS_REST_TOKEN
-        and (UPSTASH_REDIS_REST_URL.startswith("https://") or UPSTASH_REDIS_REST_URL.startswith("http://"))
-    )
+    return bool(UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN)
 
 
 def redis_cmd(args: list):
     global LAST_REDIS_ERROR
-    if not UPSTASH_REDIS_REST_URL or not UPSTASH_REDIS_REST_TOKEN:
+    if not redis_enabled():
         LAST_REDIS_ERROR = "Missing UPSTASH_REDIS_REST_URL or UPSTASH_REDIS_REST_TOKEN"
         return None
-    if not (UPSTASH_REDIS_REST_URL.startswith("https://") or UPSTASH_REDIS_REST_URL.startswith("http://")):
-        LAST_REDIS_ERROR = f"Invalid UPSTASH_REDIS_REST_URL: {UPSTASH_REDIS_REST_URL}"
-        return None
-
+    url = UPSTASH_REDIS_REST_URL
     payload = json.dumps(args).encode("utf-8")
     req = urllib.request.Request(
-        UPSTASH_REDIS_REST_URL,
+        url,
         data=payload,
         headers={
             "Authorization": f"Bearer {UPSTASH_REDIS_REST_TOKEN}",
@@ -249,14 +213,14 @@ def redis_cmd(args: list):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=6) as resp:
+        with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            if isinstance(data, dict) and data.get("error"):
+            if "error" in data and data["error"]:
                 LAST_REDIS_ERROR = str(data["error"])
                 logging.error(f"Upstash Redis error: {data['error']}")
                 return None
             LAST_REDIS_ERROR = ""
-            return data.get("result") if isinstance(data, dict) else data
+            return data.get("result")
     except Exception as e:
         LAST_REDIS_ERROR = str(e)
         logging.error(f"Upstash Redis request error: {e}")
@@ -264,13 +228,16 @@ def redis_cmd(args: list):
 
 
 def ce(emoji_id: str, fallback: str) -> str:
-    return fallback
+    return f'<tg-emoji emoji-id="{emoji_id}">{fallback}</tg-emoji>'
 
 
 def btn(text: str, style: str = "primary", emoji_id: str = None, url: str = None, callback_data: str = None) -> InlineKeyboardButton:
+    kwargs = {"style": style}
+    if emoji_id:
+        kwargs["icon_custom_emoji_id"] = str(emoji_id)
     if url:
-        return InlineKeyboardButton(text, url=url)
-    return InlineKeyboardButton(text, callback_data=callback_data)
+        return InlineKeyboardButton(text, url=url, api_kwargs=kwargs)
+    return InlineKeyboardButton(text, callback_data=callback_data, api_kwargs=kwargs)
 
 
 def _key_to_redis_and_file(key_or_file: str):
@@ -288,10 +255,8 @@ def get_next_count(key_or_file: str) -> int:
     if redis_enabled():
         res = redis_cmd(["INCR", redis_key])
         if res is not None:
-            try:
-                return int(res)
-            except Exception:
-                pass
+            return int(res)
+        return 1
 
     try:
         count = 1
@@ -314,6 +279,7 @@ def get_current_count(key_or_file: str) -> int:
         res = redis_cmd(["GET", redis_key])
         if res is not None and str(res).isdigit():
             return int(res)
+        return 0
 
     try:
         if os.path.exists(file_path):
@@ -327,12 +293,10 @@ def get_current_count(key_or_file: str) -> int:
 
 
 def save_user_id(user_id: int):
-    """Save user permanently in Redis set and /tmp backup. Never deleted."""
-    if not user_id:
-        return
     uid = int(user_id)
     if redis_enabled():
         redis_cmd(["SADD", USERS_SET_KEY, str(uid)])
+        return
 
     try:
         users = set()
@@ -340,7 +304,7 @@ def save_user_id(user_id: int):
             with open(USERS_DB_FILE, "r") as f:
                 content = f.read().strip()
                 if content:
-                    users = set(int(x) for x in json.loads(content))
+                    users = set(json.loads(content))
         users.add(uid)
         with open(USERS_DB_FILE, "w") as f:
             f.write(json.dumps(list(users)))
@@ -358,6 +322,7 @@ def get_all_users() -> set:
                     users.add(int(item))
                 except Exception:
                     pass
+        return users
 
     try:
         if os.path.exists(USERS_DB_FILE):
@@ -373,15 +338,12 @@ def get_all_users() -> set:
 
 
 def get_total_users() -> int:
-    users = get_all_users()
     if redis_enabled():
         res = redis_cmd(["SCARD", USERS_SET_KEY])
         if res is not None:
-            try:
-                return max(int(res), len(users))
-            except Exception:
-                pass
-    return len(users)
+            return int(res)
+        return 0
+    return len(get_all_users())
 
 
 def set_trader_record(user_id: int, status: str, access_key: str = None):
@@ -620,6 +582,9 @@ def build_welcome_message(user_display: str) -> str:
     )
 
 
+# ==========================================
+# 🌟 LIVE CUSTOM EMOJI DATA LOG FUNCTION
+# ==========================================
 async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT_TYPE, source_action: str):
     try:
         user = update.effective_user if update.effective_user else getattr(update.chat_join_request, 'from_user', None)
@@ -693,6 +658,9 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
         logging.error(f"Log error: {e}")
 
 
+# ==========================================
+# 📌 MAIN MENU BUTTONS
+# ==========================================
 def main_menu_keyboard():
     keyboard = [
         [
@@ -750,14 +718,15 @@ def main_menu_keyboard():
     return InlineKeyboardMarkup(keyboard)
 
 
+# ==========================================
+# 🎯 JOIN REQUEST PENDING HANDLER
+# ==========================================
 async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE):
     req = update.chat_join_request
     if not req:
         return
 
     user = req.from_user
-    if user:
-        save_user_id(user.id)
     await send_data_to_log_channel(update, context, "Channel Join Request")
 
     real_user_name = html.escape(user.first_name if user and user.first_name else "Trader")
@@ -808,31 +777,18 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
         logging.error(f"Join request message error: {e}")
 
 
+# Start Command Handler
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if update.effective_user:
-        save_user_id(update.effective_user.id)
+    await send_data_to_log_channel(update, context, "Bot /start Command")
     user_display = get_user_display_name(update)
     welcome_text = build_welcome_message(user_display)
-
-    if update.effective_user and is_admin(update.effective_user.id):
-        await update.message.reply_text(
-            "👑 <b>Admin Panel Enabled</b>",
-            reply_markup=admin_left_keyboard(),
-            parse_mode="HTML"
-        )
-
-    await update.message.reply_text(
-        welcome_text,
-        reply_markup=main_menu_keyboard(),
-        parse_mode="HTML",
-        disable_web_page_preview=True
-    )
-    await send_data_to_log_channel(update, context, "Bot /start Command")
+    await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Admin Webhook Setup Command (/set_hook)
 async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if not user or not is_admin(user.id):
+    if not user or user.id != ADMIN_USER_ID:
         return
     save_user_id(user.id)
     target_url = context.args[0].strip() if context.args else WEBHOOK_URL
@@ -848,17 +804,16 @@ async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f'{ce(E_CHECK_GREEN, "✅")} <b>Webhook Updated!</b>\n'
             f'<b>URL:</b> <code>{html.escape(target_url)}</code>\n'
             f'<b>Response:</b> <code>{html.escape(res_text)}</code>',
-            reply_markup=admin_left_keyboard(),
             parse_mode="HTML"
         )
     except Exception as e:
         await update.message.reply_text(
             f'{ce(E_WARN_TRIANGLE, "❌")} <b>Webhook Error:</b> <code>{html.escape(str(e))}</code>',
-            reply_markup=admin_left_keyboard(),
             parse_mode="HTML"
         )
 
 
+# Channel Command Handler (/channel)
 async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
@@ -876,6 +831,7 @@ async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Signals Command Handler (/signals)
 async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
@@ -899,6 +855,7 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML")
 
 
+# VIP Command Handler (/vip)
 async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
@@ -920,6 +877,7 @@ async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Contact Owner Command Handler (/contact)
 async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
@@ -937,6 +895,7 @@ async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(contact_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
 
 
+# Custom Compounding Command (/calc <amount> <payout>)
 async def calc_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
@@ -966,9 +925,10 @@ async def calc_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb, parse_mode="HTML")
 
 
+# Admin Approve Trader ID Command (/approve <user_id>)
 async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if not user or not is_admin(user.id):
+    if not user or user.id != ADMIN_USER_ID:
         return
     if not context.args or not context.args[0].isdigit():
         await update.message.reply_text(
@@ -978,7 +938,6 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     target_uid = int(context.args[0])
-    save_user_id(target_uid)
     access_key = get_trader_access_key(target_uid)
     target_info = ACCESS_TARGETS.get(access_key, ACCESS_TARGETS["vip"])
     set_trader_record(target_uid, "APPROVED", access_key)
@@ -1014,9 +973,10 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
 
+# Admin Reject Trader ID Command (/reject <user_id> [reason])
 async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if not user or not is_admin(user.id):
+    if not user or user.id != ADMIN_USER_ID:
         return
     if not context.args or not context.args[0].isdigit():
         await update.message.reply_text(
@@ -1026,7 +986,6 @@ async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     target_uid = int(context.args[0])
-    save_user_id(target_uid)
     reason = html.escape(" ".join(context.args[1:]).strip() or "Please verify your Trader ID under our official link and submit again.")
     set_trader_record(target_uid, "REJECTED")
     try:
@@ -1052,9 +1011,10 @@ async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
 
+# Admin Session Alert Command (/session_alert <session title>)
 async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if not user or not is_admin(user.id):
+    if not user or user.id != ADMIN_USER_ID:
         return
 
     title = html.escape(" ".join(context.args).strip() if context.args else "Live Trading Session Starting Soon!")
@@ -1097,9 +1057,10 @@ async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TY
     )
 
 
+# Admin Stats Command
 async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if not user or not is_admin(user.id):
+    if not user or user.id != ADMIN_USER_ID:
         return
 
     save_user_id(user.id)
@@ -1108,7 +1069,7 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     join_count = get_current_count(JOIN_COUNTER_KEY)
     acc = get_accuracy_summary()
     redis_ok = redis_enabled()
-    storage_mode = "Upstash Redis (Permanent)" if redis_ok else "Temporary (/tmp) - Fix Redis Env Vars!"
+    storage_mode = "Upstash Redis (Permanent)" if redis_ok else "Temporary (/tmp) - Set Redis Env Vars!"
     err_line = f'\n{ce(E_WARN_TRIANGLE, "⚠️")} <b>Redis Note:</b> <code>{html.escape(LAST_REDIS_ERROR)}</code>' if LAST_REDIS_ERROR else ""
 
     stats_text = (
@@ -1120,19 +1081,20 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f'{ce(E_SHIELD_BLUE, "💾")} <b>Storage Mode:</b> <b>{html.escape(storage_mode)}</b>{err_line}\n\n'
         f'{ce(E_CHECK_GREEN, "🤖")} <b>Bot Status:</b> <b>Online & Running</b> {ce(E_FOUR_STARS, "🟢")}'
     )
-    await update.message.reply_text(stats_text, reply_markup=admin_left_keyboard(), parse_mode="HTML")
+    await update.message.reply_text(stats_text, parse_mode="HTML")
 
 
+# Admin Broadcast Command (/broadcast <message> or reply to a message with /broadcast)
 async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if not user or not is_admin(user.id):
+    if not user or user.id != ADMIN_USER_ID:
         return
 
     save_user_id(user.id)
     users = list(get_all_users())
     if not users:
         await update.message.reply_text(
-            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>No saved users found yet.</b>',
+            f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>No saved users found yet. Make sure Upstash Redis env vars are set on Vercel.</b>',
             parse_mode="HTML"
         )
         return
@@ -1156,8 +1118,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await context.bot.copy_message(
                     chat_id=uid,
                     from_chat_id=reply_msg.chat.id,
-                    message_id=reply_msg.message_id,
-                    reply_markup=reply_msg.reply_markup
+                    message_id=reply_msg.message_id
                 )
             else:
                 await context.bot.send_message(
@@ -1185,16 +1146,18 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text(
         f'{ce(E_CHECK_GREEN, "✅")} 𝐁𝐫𝐨𝐚𝐝𝐜𝐚𝐬𝐭 𝐂𝐨𝐦𝐩𝐥𝐞𝐭𝐞𝐝!\n\n'
-        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Saved Users:</b> <code>{len(users)}</code>\n'
+        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Targets:</b> <code>{len(users)}</code>\n'
         f'{ce(E_SEND_PLANE, "📨")} <b>Success:</b> <code>{success}</code>\n'
         f'{ce(E_WARN_TRIANGLE, "❌")} <b>Failed:</b> <code>{failed}</code>',
         parse_mode="HTML"
     )
 
 
+# Admin Custom Button Broadcast Command:
+# Usage: /send_btn Message text | Button 1 Text | https://link1 | Button 2 Text | https://link2
 async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if not user or not is_admin(user.id):
+    if not user or user.id != ADMIN_USER_ID:
         return
 
     save_user_id(user.id)
@@ -1264,13 +1227,14 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text(
         f'{ce(E_CHECK_GREEN, "✅")} <b>Button Broadcast Sent!</b>\n\n'
-        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Saved Users:</b> <code>{len(users)}</code>\n'
+        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Targets:</b> <code>{len(users)}</code>\n'
         f'{ce(E_SEND_PLANE, "📨")} <b>Success:</b> <code>{success}</code>\n'
         f'{ce(E_WARN_TRIANGLE, "❌")} <b>Failed:</b> <code>{failed}</code>',
         parse_mode="HTML"
     )
 
 
+# Automatic Forwarder from Broadcast Channel
 async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         message = update.channel_post or update.edited_channel_post
@@ -1291,11 +1255,10 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
         logging.error(f"Channel forward handler error: {e}")
 
 
+# Trader ID Choice Menu
 async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    if query.from_user:
-        save_user_id(query.from_user.id)
 
     text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
@@ -1318,11 +1281,10 @@ async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT
     )
 
 
+# Trader ID Verification Flow via Specific Target Button
 async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    if query.from_user:
-        save_user_id(query.from_user.id)
 
     data = query.data or ""
     if data.endswith("_vip"):
@@ -1458,21 +1420,14 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
         return
     if update.effective_user:
         save_user_id(update.effective_user.id)
-
     text = update.message.text.strip()
-
-    if update.effective_user and is_admin(update.effective_user.id):
-        if text in ["📊 /stats", "/stats"]:
-            await stats_command(update, context)
-            return
-        if text in ["🔗 /set_hook", "/set_hook"]:
-            await set_hook_command(update, context)
-            return
-
     if text.isdigit() and len(text) >= 5:
         await receive_trader_id_handler(update, context)
 
 
+# ==========================================
+# 📄 BUTTON CALLBACK HANDLER
+# ==========================================
 async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -1499,7 +1454,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             text=f'{ce(E_SWIRL_BLUE, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_STOPWATCH, "⏱")}',
             parse_mode="HTML"
         )
-        await asyncio.sleep(1.5)
+        await asyncio.sleep(2)
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=loading_msg.message_id)
         except Exception:
@@ -1540,7 +1495,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             text=f'{ce(E_SWIRL_BLUE, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_STOPWATCH, "⏱")}',
             parse_mode="HTML"
         )
-        await asyncio.sleep(1.5)
+        await asyncio.sleep(2)
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=loading_msg.message_id)
         except Exception:
@@ -1579,7 +1534,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             text=f'{ce(E_SWIRL_BLUE, "🔄")} 𝐀𝐧𝐚𝐥𝐲𝐳𝐢𝐧𝐠 𝐎𝐓𝐂 𝐌𝐚𝐫𝐤𝐞𝐭 𝐓𝐫𝐞𝐧𝐝𝐬 & 𝐏𝐫𝐢𝐜𝐞 𝐀𝐜𝐭𝐢𝐨𝐧... <b>Please Wait</b> {ce(E_STOPWATCH, "⏱")}',
             parse_mode="HTML"
         )
-        await asyncio.sleep(1.5)
+        await asyncio.sleep(2)
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=loading_msg.message_id)
         except Exception:
@@ -1658,7 +1613,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Recorded Losses (OTM):</b> <code>{acc["losses"]}</code>\n'
             f'{ce(E_TARGET_RING, "🎯")} <b>Calculated Win Rate:</b> <b>{acc["win_rate"]}%</b>\n'
             f'{ce(E_BELL_GOLD, "🔔")} <b>Session Alerts Status:</b> {alert_status_text}\n\n'
-            f'{ce(E_FOUR_STARS, "✨")} <b>Your alert preference and win/loss stats are saved permanently.</b>'
+            f'{ce(E_FOUR_STARS, "✨")} <b>Your alert preference and win/loss stats are saved permanently in Upstash Redis.</b>'
         )
         kb = InlineKeyboardMarkup([
             [btn(toggle_btn_label, toggle_btn_style, toggle_btn_ico, callback_data="toggle_session_alerts")],
@@ -2081,8 +2036,8 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
 # Vercel Serverless Webhook Handler
 class handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        content_length = int(self.headers.get('Content-Length', 0) or 0)
-        post_data = self.rfile.read(content_length) if content_length > 0 else b"{}"
+        content_length = int(self.headers.get('Content-Length', 0))
+        post_data = self.rfile.read(content_length)
 
         try:
             json_data = json.loads(post_data.decode('utf-8'))
@@ -2136,18 +2091,15 @@ class handler(BaseHTTPRequestHandler):
             asyncio.run(process())
 
             self.send_response(200)
-            self.send_header('Content-type', 'application/json')
             self.end_headers()
-            self.wfile.write(b'{"ok":true}')
+            self.wfile.write(b'OK')
         except Exception as e:
-            logging.error(f"Webhook error: {e}", exc_info=True)
-            self.send_response(200)
-            self.send_header('Content-type', 'application/json')
+            logging.error(f"Webhook error: {e}")
+            self.send_response(500)
             self.end_headers()
-            self.wfile.write(json.dumps({"ok": False, "error": str(e)}).encode('utf-8'))
 
     def do_GET(self):
         self.send_response(200)
-        self.send_header('Content-type', 'text/plain; charset=utf-8')
+        self.send_header('Content-type', 'text/plain')
         self.end_headers()
         self.wfile.write(f"{BOT_NAME} Data Log Bot is active on Vercel!".encode('utf-8'))
