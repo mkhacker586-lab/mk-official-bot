@@ -249,7 +249,7 @@ def redis_cmd(args: list):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        with urllib.request.urlopen(req, timeout=6) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             if isinstance(data, dict) and data.get("error"):
                 LAST_REDIS_ERROR = str(data["error"])
@@ -264,23 +264,13 @@ def redis_cmd(args: list):
 
 
 def ce(emoji_id: str, fallback: str) -> str:
-    return f'<tg-emoji emoji-id="{emoji_id}">{fallback}</tg-emoji>'
+    return fallback
 
 
 def btn(text: str, style: str = "primary", emoji_id: str = None, url: str = None, callback_data: str = None) -> InlineKeyboardButton:
-    kwargs = {}
-    if style:
-        kwargs["style"] = style
-    if emoji_id:
-        kwargs["icon_custom_emoji_id"] = str(emoji_id)
-    try:
-        if url:
-            return InlineKeyboardButton(text, url=url, api_kwargs=kwargs) if kwargs else InlineKeyboardButton(text, url=url)
-        return InlineKeyboardButton(text, callback_data=callback_data, api_kwargs=kwargs) if kwargs else InlineKeyboardButton(text, callback_data=callback_data)
-    except Exception:
-        if url:
-            return InlineKeyboardButton(text, url=url)
-        return InlineKeyboardButton(text, callback_data=callback_data)
+    if url:
+        return InlineKeyboardButton(text, url=url)
+    return InlineKeyboardButton(text, callback_data=callback_data)
 
 
 def _key_to_redis_and_file(key_or_file: str):
@@ -821,7 +811,6 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
-    await send_data_to_log_channel(update, context, "Bot /start Command")
     user_display = get_user_display_name(update)
     welcome_text = build_welcome_message(user_display)
 
@@ -838,6 +827,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="HTML",
         disable_web_page_preview=True
     )
+    await send_data_to_log_channel(update, context, "Bot /start Command")
 
 
 async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
