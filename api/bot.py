@@ -35,7 +35,7 @@ logging.basicConfig(
 # ==========================================
 # ⚙ ADMIN & BOT SETTINGS:
 # ==========================================
-TELEGRAM_BOT_TOKEN = "8744737316:AAF0YPxMENAUF8RY0OwnhDHhoESJ-Aytsc4"
+TELEGRAM_BOT_TOKEN = "8744737316:AAE0yEkRY3jlLfEQkTokgutiIo1P0k_vCT0"
 BOT_NAME = "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓"
 BOT_USERNAME = "@MK_TRADER_OFFICIAL_BOT"
 WEBHOOK_URL = "https://mk-official-bot.vercel.app/api/bot"
