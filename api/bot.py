@@ -17,7 +17,6 @@ from telegram.ext import (
     CallbackQueryHandler,
     MessageHandler,
     filters,
-    ConversationHandler,
 )
 
 # Logging setup
@@ -1364,7 +1363,6 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
     ])
     sent = await context.bot.send_message(chat_id=query.message.chat.id, text=text, reply_markup=kb, parse_mode="HTML")
     context.user_data["verify_prompt_msg_id"] = sent.message_id
-    return WAITING_FOR_TRADER_ID
 
 
 async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1447,18 +1445,6 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     ])
 
     await context.bot.send_message(chat_id=user.id, text=user_success_text, reply_markup=user_kb, parse_mode="HTML")
-    return ConversationHandler.END
-
-
-async def cancel_verification(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    await query.answer()
-    context.user_data.pop("awaiting_trader_id", None)
-    try:
-        await query.message.delete()
-    except Exception:
-        pass
-    return ConversationHandler.END
 
 
 async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1467,7 +1453,7 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
     if update.effective_user:
         save_user_id(update.effective_user.id)
     text = update.message.text.strip()
-    if context.user_data.get("awaiting_trader_id") and text.isdigit() and len(text) >= 5:
+    if text.isdigit() and len(text) >= 5:
         await receive_trader_id_handler(update, context)
 
 
@@ -2091,20 +2077,7 @@ class handler(BaseHTTPRequestHandler):
             async def process():
                 application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
 
-                conv_handler = ConversationHandler(
-                    entry_points=[
-                        CallbackQueryHandler(
-                            verify_id_start_handler,
-                            pattern="^verify_id_(vip|compound|tournament|all)$"
-                        ),
-                    ],
-                    states={
-                        WAITING_FOR_TRADER_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_trader_id_handler)]
-                    },
-                    fallbacks=[CallbackQueryHandler(cancel_verification, pattern="^back_home$")]
-                )
-                application.add_handler(conv_handler)
-
+                application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, global_text_handler))
                 application.add_handler(ChatJoinRequestHandler(handle_join_request))
                 application.add_handler(CommandHandler("start", start_command))
                 application.add_handler(CommandHandler("set_hook", set_hook_command))
@@ -2120,6 +2093,7 @@ class handler(BaseHTTPRequestHandler):
                 application.add_handler(CommandHandler("broadcast", broadcast_command))
                 application.add_handler(CommandHandler("send_btn", send_btn_command))
                 application.add_handler(CallbackQueryHandler(verify_id_choose_handler, pattern="^verify_id_choose$"))
+                application.add_handler(CallbackQueryHandler(verify_id_start_handler, pattern="^verify_id_(vip|compound|tournament|all)$"))
                 application.add_handler(CallbackQueryHandler(button_callback_handler))
                 application.add_handler(
                     MessageHandler(
@@ -2127,7 +2101,6 @@ class handler(BaseHTTPRequestHandler):
                         forward_channel_posts
                     )
                 )
-                application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, global_text_handler))
 
                 async with application:
                     await application.process_update(
