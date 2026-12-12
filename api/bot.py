@@ -6,6 +6,7 @@ import json
 import html
 import random
 import urllib.request
+import urllib.parse
 from http.server import BaseHTTPRequestHandler
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -28,10 +29,10 @@ logging.basicConfig(
 # ==========================================
 # ⚙ ADMIN & BOT SETTINGS:
 # ==========================================
-TELEGRAM_BOT_TOKEN = "8744737316:AAE0yEkRY3jlLfEQkTokgutiIo1P0k_vCT0"
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "8744737316:AAE0yEkRY3jlLfEQkTokgutiIo1P0k_vCT0").strip()
 BOT_NAME = "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓"
 BOT_USERNAME = "@MK_TRADER_OFFICIAL_BOT"
-WEBHOOK_URL = "https://mk-official-bot.vercel.app/api/bot"
+WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "https://mk-official-bot.vercel.app/api/bot").strip()
 LOG_CHANNEL_ID = -1003724080321
 VERIFY_CHANNEL_ID = -1003873965542
 BROADCAST_CHANNEL_ID = -1003770321016
@@ -75,8 +76,8 @@ ACCESS_TARGETS = {
 }
 
 # Upstash Redis Settings (Vercel Environment Variables mein set karein)
-UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
-UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
+UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().strip('"').strip("'").rstrip("/")
+UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip().strip('"').strip("'")
 LAST_REDIS_ERROR = ""
 # ==========================================
 
@@ -193,13 +194,17 @@ FUTURE_ASSETS_POOL = [
 
 
 def redis_enabled() -> bool:
-    return bool(UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN)
+    return bool(
+        UPSTASH_REDIS_REST_URL
+        and UPSTASH_REDIS_REST_TOKEN
+        and (UPSTASH_REDIS_REST_URL.startswith("https://") or UPSTASH_REDIS_REST_URL.startswith("http://"))
+    )
 
 
 def redis_cmd(args: list):
     global LAST_REDIS_ERROR
     if not redis_enabled():
-        LAST_REDIS_ERROR = "Missing UPSTASH_REDIS_REST_URL or UPSTASH_REDIS_REST_TOKEN"
+        LAST_REDIS_ERROR = "Set UPSTASH_REDIS_REST_URL & UPSTASH_REDIS_REST_TOKEN in Vercel Env Vars"
         return None
     url = UPSTASH_REDIS_REST_URL
     payload = json.dumps(args).encode("utf-8")
@@ -215,12 +220,12 @@ def redis_cmd(args: list):
     try:
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            if "error" in data and data["error"]:
+            if isinstance(data, dict) and data.get("error"):
                 LAST_REDIS_ERROR = str(data["error"])
                 logging.error(f"Upstash Redis error: {data['error']}")
                 return None
             LAST_REDIS_ERROR = ""
-            return data.get("result")
+            return data.get("result") if isinstance(data, dict) else data
     except Exception as e:
         LAST_REDIS_ERROR = str(e)
         logging.error(f"Upstash Redis request error: {e}")
@@ -250,37 +255,7 @@ def _key_to_redis_and_file(key_or_file: str):
     return START_COUNTER_KEY, START_COUNTER_FILE
 
 
-def get_next_count(key_or_file: str) -> int:
-    redis_key, file_path = _key_to_redis_and_file(key_or_file)
-    if redis_enabled():
-        res = redis_cmd(["INCR", redis_key])
-        if res is not None:
-            return int(res)
-        return 1
-
-    try:
-        count = 1
-        if os.path.exists(file_path):
-            with open(file_path, "r") as f:
-                content = f.read().strip()
-                if content.isdigit():
-                    count = int(content) + 1
-        with open(file_path, "w") as f:
-            f.write(str(count))
-        return count
-    except Exception as e:
-        logging.error(f"Counter error: {e}")
-        return 1
-
-
-def get_current_count(key_or_file: str) -> int:
-    redis_key, file_path = _key_to_redis_and_file(key_or_file)
-    if redis_enabled():
-        res = redis_cmd(["GET", redis_key])
-        if res is not None and str(res).isdigit():
-            return int(res)
-        return 0
-
+def _read_local_int(file_path: str) -> int:
     try:
         if os.path.exists(file_path):
             with open(file_path, "r") as f:
@@ -288,42 +263,55 @@ def get_current_count(key_or_file: str) -> int:
                 if content.isdigit():
                     return int(content)
     except Exception as e:
-        logging.error(f"Get counter error: {e}")
+        logging.error(f"Read local counter error ({file_path}): {e}")
     return 0
 
 
-def save_user_id(user_id: int):
-    uid = int(user_id)
-    if redis_enabled():
-        redis_cmd(["SADD", USERS_SET_KEY, str(uid)])
-        return
-
+def _write_local_int(file_path: str, val: int):
     try:
-        users = set()
-        if os.path.exists(USERS_DB_FILE):
-            with open(USERS_DB_FILE, "r") as f:
-                content = f.read().strip()
-                if content:
-                    users = set(json.loads(content))
-        users.add(uid)
-        with open(USERS_DB_FILE, "w") as f:
-            f.write(json.dumps(list(users)))
+        with open(file_path, "w") as f:
+            f.write(str(int(val)))
     except Exception as e:
-        logging.error(f"User save error: {e}")
+        logging.error(f"Write local counter error ({file_path}): {e}")
 
 
-def get_all_users() -> set:
-    users = set()
+def get_next_count(key_or_file: str) -> int:
+    redis_key, file_path = _key_to_redis_and_file(key_or_file)
+    current_local = _read_local_int(file_path)
+
     if redis_enabled():
-        res = redis_cmd(["SMEMBERS", USERS_SET_KEY])
-        if isinstance(res, list):
-            for item in res:
-                try:
-                    users.add(int(item))
-                except Exception:
-                    pass
-        return users
+        res = redis_cmd(["INCR", redis_key])
+        if res is not None:
+            try:
+                val = int(res)
+                if val < current_local + 1 and current_local > 0:
+                    redis_cmd(["SET", redis_key, str(current_local + 1)])
+                    val = current_local + 1
+                _write_local_int(file_path, val)
+                return val
+            except Exception:
+                pass
 
+    next_val = current_local + 1
+    _write_local_int(file_path, next_val)
+    return next_val
+
+
+def get_current_count(key_or_file: str) -> int:
+    redis_key, file_path = _key_to_redis_and_file(key_or_file)
+    local_val = _read_local_int(file_path)
+
+    if redis_enabled():
+        res = redis_cmd(["GET", redis_key])
+        if res is not None and str(res).strip().isdigit():
+            redis_val = int(str(res).strip())
+            return max(redis_val, local_val)
+
+    return local_val
+
+
+def _read_local_users() -> set:
+    users = set()
     try:
         if os.path.exists(USERS_DB_FILE):
             with open(USERS_DB_FILE, "r") as f:
@@ -332,18 +320,55 @@ def get_all_users() -> set:
                     for item in json.loads(content):
                         users.add(int(item))
     except Exception as e:
-        logging.error(f"Get all users error: {e}")
+        logging.error(f"Read local users error: {e}")
+    return users
 
+
+def _write_local_users(users: set):
+    try:
+        with open(USERS_DB_FILE, "w") as f:
+            f.write(json.dumps(sorted(int(u) for u in users)))
+    except Exception as e:
+        logging.error(f"Write local users error: {e}")
+
+
+def save_user_id(user_id: int):
+    if not user_id:
+        return
+    uid = int(user_id)
+    local_users = _read_local_users()
+    local_users.add(uid)
+    _write_local_users(local_users)
+
+    if redis_enabled():
+        redis_cmd(["SADD", USERS_SET_KEY, str(uid)])
+
+
+def get_all_users() -> set:
+    users = _read_local_users()
+    if redis_enabled():
+        res = redis_cmd(["SMEMBERS", USERS_SET_KEY])
+        if isinstance(res, list):
+            for item in res:
+                try:
+                    users.add(int(item))
+                except Exception:
+                    pass
+        if users:
+            _write_local_users(users)
     return users
 
 
 def get_total_users() -> int:
+    all_u = get_all_users()
     if redis_enabled():
         res = redis_cmd(["SCARD", USERS_SET_KEY])
         if res is not None:
-            return int(res)
-        return 0
-    return len(get_all_users())
+            try:
+                return max(int(res), len(all_u))
+            except Exception:
+                pass
+    return len(all_u)
 
 
 def set_trader_record(user_id: int, status: str, access_key: str = None):
@@ -727,6 +752,8 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
         return
 
     user = req.from_user
+    if user:
+        save_user_id(user.id)
     await send_data_to_log_channel(update, context, "Channel Join Request")
 
     real_user_name = html.escape(user.first_name if user and user.first_name else "Trader")
@@ -779,6 +806,8 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 # Start Command Handler
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user:
+        save_user_id(update.effective_user.id)
     await send_data_to_log_channel(update, context, "Bot /start Command")
     user_display = get_user_display_name(update)
     welcome_text = build_welcome_message(user_display)
@@ -1074,7 +1103,7 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     stats_text = (
         f'{ce(E_SHOOTING_STAR, "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce(E_SHOOTING_STAR, "📊")}\n\n'
-        f'{ce(E_CROWN, "👥")} <b>Total Unique Users:</b> <code>{total_users}</code>\n'
+        f'{ce(E_CROWN, "👥")} <b>Total Saved Users (Permanent):</b> <code>{total_users}</code>\n'
         f'{ce(E_LIGHTNING, "🚀")} <b>Total /start Count:</b> <code>{start_count}</code>\n'
         f'{ce(E_TARGET_RING, "📢")} <b>Total Join Requests:</b> <code>{join_count}</code>\n'
         f'{ce(E_CHECK_GREEN, "✅")} <b>Signal Accuracy:</b> <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>\n'
@@ -1118,7 +1147,8 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await context.bot.copy_message(
                     chat_id=uid,
                     from_chat_id=reply_msg.chat.id,
-                    message_id=reply_msg.message_id
+                    message_id=reply_msg.message_id,
+                    reply_markup=reply_msg.reply_markup
                 )
             else:
                 await context.bot.send_message(
@@ -1146,7 +1176,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text(
         f'{ce(E_CHECK_GREEN, "✅")} 𝐁𝐫𝐨𝐚𝐝𝐜𝐚𝐬𝐭 𝐂𝐨𝐦𝐩𝐥𝐞𝐭𝐞𝐝!\n\n'
-        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Targets:</b> <code>{len(users)}</code>\n'
+        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Saved Targets:</b> <code>{len(users)}</code>\n'
         f'{ce(E_SEND_PLANE, "📨")} <b>Success:</b> <code>{success}</code>\n'
         f'{ce(E_WARN_TRIANGLE, "❌")} <b>Failed:</b> <code>{failed}</code>',
         parse_mode="HTML"
@@ -1227,7 +1257,7 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text(
         f'{ce(E_CHECK_GREEN, "✅")} <b>Button Broadcast Sent!</b>\n\n'
-        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Targets:</b> <code>{len(users)}</code>\n'
+        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Saved Targets:</b> <code>{len(users)}</code>\n'
         f'{ce(E_SEND_PLANE, "📨")} <b>Success:</b> <code>{success}</code>\n'
         f'{ce(E_WARN_TRIANGLE, "❌")} <b>Failed:</b> <code>{failed}</code>',
         parse_mode="HTML"
@@ -1259,6 +1289,8 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
 async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+    if query.from_user:
+        save_user_id(query.from_user.id)
 
     text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
@@ -1285,6 +1317,8 @@ async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT
 async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+    if query.from_user:
+        save_user_id(query.from_user.id)
 
     data = query.data or ""
     if data.endswith("_vip"):
@@ -1322,6 +1356,8 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
 
 async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
+    if not user or not update.message or not update.message.text:
+        return
     text_input = update.message.text.strip()
 
     if not text_input.isdigit() or len(text_input) < 5:
