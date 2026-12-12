@@ -26,6 +26,17 @@ logging.basicConfig(
     level=logging.INFO
 )
 
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
 # ==========================================
 # ⚙ ADMIN & BOT SETTINGS:
 # ==========================================
@@ -33,14 +44,14 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "8744737316:AAE0yEkRY3
 BOT_NAME = "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓"
 BOT_USERNAME = "@MK_TRADER_OFFICIAL_BOT"
 WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "https://mk-official-bot.vercel.app/api/bot").strip()
-LOG_CHANNEL_ID = -1003724080321
-VERIFY_CHANNEL_ID = -1003873965542
-BROADCAST_CHANNEL_ID = -1003770321016
+LOG_CHANNEL_ID = _env_int("LOG_CHANNEL_ID", -1003724080321)
+VERIFY_CHANNEL_ID = _env_int("VERIFY_CHANNEL_ID", -1003873965542)
+BROADCAST_CHANNEL_ID = _env_int("BROADCAST_CHANNEL_ID", -1003770321016)
 
 CHANNEL_LINK = "https://t.me/+FdbFgVgsoT41ZGU8"
 QUOTEX_LINK = "https://broker-qx.pro/?lid=2428520"
 ADMIN_USERNAME = "https://t.me/MK_TRADER586"
-ADMIN_USER_ID = 7588675873
+ADMIN_USER_ID = _env_int("ADMIN_USER_ID", 7588675873)
 
 # Requested Access Channel Links
 VIP_GROUP_LINK = "https://t.me/+sNwS3c-9Uqg4NTlk"
@@ -269,11 +280,8 @@ def _read_local_int(file_path: str) -> int:
 
 def _write_local_int(file_path: str, val: int):
     try:
-        safe_val = max(0, int(val))
-        prev = _read_local_int(file_path)
-        final_val = max(prev, safe_val)
         with open(file_path, "w") as f:
-            f.write(str(final_val))
+            f.write(str(int(val)))
     except Exception as e:
         logging.error(f"Write local counter error ({file_path}): {e}")
 
@@ -287,9 +295,9 @@ def get_next_count(key_or_file: str) -> int:
         if res is not None:
             try:
                 val = int(res)
-                if val < current_local + 1:
+                if val < current_local + 1 and current_local > 0:
+                    redis_cmd(["SET", redis_key, str(current_local + 1)])
                     val = current_local + 1
-                    redis_cmd(["SET", redis_key, str(val)])
                 _write_local_int(file_path, val)
                 return val
             except Exception:
@@ -308,12 +316,7 @@ def get_current_count(key_or_file: str) -> int:
         res = redis_cmd(["GET", redis_key])
         if res is not None and str(res).strip().isdigit():
             redis_val = int(str(res).strip())
-            best = max(redis_val, local_val)
-            if redis_val < best:
-                redis_cmd(["SET", redis_key, str(best)])
-            if local_val < best:
-                _write_local_int(file_path, best)
-            return best
+            return max(redis_val, local_val)
 
     return local_val
 
@@ -334,10 +337,8 @@ def _read_local_users() -> set:
 
 def _write_local_users(users: set):
     try:
-        existing = _read_local_users()
-        merged = existing | {int(u) for u in users}
         with open(USERS_DB_FILE, "w") as f:
-            f.write(json.dumps(sorted(merged)))
+            f.write(json.dumps(sorted(int(u) for u in users)))
     except Exception as e:
         logging.error(f"Write local users error: {e}")
 
@@ -366,8 +367,6 @@ def get_all_users() -> set:
                     pass
         if users:
             _write_local_users(users)
-            for u in users:
-                redis_cmd(["SADD", USERS_SET_KEY, str(u)])
     return users
 
 
@@ -624,7 +623,7 @@ def build_welcome_message(user_display: str) -> str:
 # ==========================================
 async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT_TYPE, source_action: str):
     try:
-        user = update.effective_user if update.effective_user else getattr(update.chat_join_request, 'from_user', None)
+        user = update.effective_user if update and update.effective_user else getattr(update.chat_join_request, 'from_user', None)
         if not user:
             return
 
@@ -681,7 +680,7 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             else:
                 await context.bot.send_message(
                     chat_id=LOG_CHANNEL_ID,
-                    text=log_msg + f'\n\n<i>({ce(E_WARN_TRIANGLE, "⚠️")} <b>⚠️ 𝐔𝐒𝐄𝐑 𝐇𝐀𝐒 𝐍𝐎 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐇𝐎𝐓𝐎 ☠️</b> {ce(E_BTN_COMPOUND_BOLT, "⚡")})</i>',
+                    text=log_msg + '\n\n⚠️ 𝐔𝐒𝐄𝐑 𝐇𝐀𝐒 𝐍𝐎 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐇𝐎𝐓𝐎 ☠️',
                     parse_mode="HTML"
                 )
         except Exception as inner_e:
@@ -820,6 +819,7 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_id(update.effective_user.id)
+    context.user_data.pop("awaiting_trader_id", None)
     await send_data_to_log_channel(update, context, "Bot /start Command")
     user_display = get_user_display_name(update)
     welcome_text = build_welcome_message(user_display)
@@ -979,7 +979,6 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     target_uid = int(context.args[0])
-    save_user_id(target_uid)
     access_key = get_trader_access_key(target_uid)
     target_info = ACCESS_TARGETS.get(access_key, ACCESS_TARGETS["vip"])
     set_trader_record(target_uid, "APPROVED", access_key)
@@ -1028,7 +1027,6 @@ async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     target_uid = int(context.args[0])
-    save_user_id(target_uid)
     reason = html.escape(" ".join(context.args[1:]).strip() or "Please verify your Trader ID under our official link and submit again.")
     set_trader_record(target_uid, "REJECTED")
     try:
@@ -1347,6 +1345,7 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
         access_key = "vip"
 
     context.user_data["selected_access_key"] = access_key
+    context.user_data["awaiting_trader_id"] = True
     if query.from_user:
         set_trader_record(query.from_user.id, "SELECTING", access_key)
 
@@ -1378,6 +1377,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
         return
 
     save_user_id(user.id)
+    context.user_data.pop("awaiting_trader_id", None)
     access_key = context.user_data.get("selected_access_key") or get_trader_access_key(user.id)
     if access_key not in ACCESS_TARGETS:
         access_key = "vip"
@@ -1390,17 +1390,12 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     except Exception as e:
         logging.error(f"Delete user message error: {e}")
 
-    prompt_msg_id = context.user_data.get("verify_prompt_msg_id")
+    prompt_msg_id = context.user_data.pop("verify_prompt_msg_id", None)
     if prompt_msg_id:
         try:
             await context.bot.delete_message(chat_id=user.id, message_id=prompt_msg_id)
         except Exception:
             pass
-
-    try:
-        await context.bot.delete_message(chat_id=user.id, message_id=update.message.message_id - 1)
-    except Exception:
-        pass
 
     verify_channel_msg = (
         f'{ce(E_CROWN, "👑")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓 {ce(E_CROWN, "👑")}\n\n'
@@ -1458,6 +1453,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
 async def cancel_verification(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+    context.user_data.pop("awaiting_trader_id", None)
     try:
         await query.message.delete()
     except Exception:
@@ -1471,7 +1467,7 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
     if update.effective_user:
         save_user_id(update.effective_user.id)
     text = update.message.text.strip()
-    if text.isdigit() and len(text) >= 5:
+    if context.user_data.get("awaiting_trader_id") and text.isdigit() and len(text) >= 5:
         await receive_trader_id_handler(update, context)
 
 
