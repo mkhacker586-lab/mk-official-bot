@@ -269,8 +269,11 @@ def _read_local_int(file_path: str) -> int:
 
 def _write_local_int(file_path: str, val: int):
     try:
+        safe_val = max(0, int(val))
+        prev = _read_local_int(file_path)
+        final_val = max(prev, safe_val)
         with open(file_path, "w") as f:
-            f.write(str(int(val)))
+            f.write(str(final_val))
     except Exception as e:
         logging.error(f"Write local counter error ({file_path}): {e}")
 
@@ -284,9 +287,9 @@ def get_next_count(key_or_file: str) -> int:
         if res is not None:
             try:
                 val = int(res)
-                if val < current_local + 1 and current_local > 0:
-                    redis_cmd(["SET", redis_key, str(current_local + 1)])
+                if val < current_local + 1:
                     val = current_local + 1
+                    redis_cmd(["SET", redis_key, str(val)])
                 _write_local_int(file_path, val)
                 return val
             except Exception:
@@ -305,7 +308,12 @@ def get_current_count(key_or_file: str) -> int:
         res = redis_cmd(["GET", redis_key])
         if res is not None and str(res).strip().isdigit():
             redis_val = int(str(res).strip())
-            return max(redis_val, local_val)
+            best = max(redis_val, local_val)
+            if redis_val < best:
+                redis_cmd(["SET", redis_key, str(best)])
+            if local_val < best:
+                _write_local_int(file_path, best)
+            return best
 
     return local_val
 
@@ -326,8 +334,10 @@ def _read_local_users() -> set:
 
 def _write_local_users(users: set):
     try:
+        existing = _read_local_users()
+        merged = existing | {int(u) for u in users}
         with open(USERS_DB_FILE, "w") as f:
-            f.write(json.dumps(sorted(int(u) for u in users)))
+            f.write(json.dumps(sorted(merged)))
     except Exception as e:
         logging.error(f"Write local users error: {e}")
 
@@ -356,6 +366,8 @@ def get_all_users() -> set:
                     pass
         if users:
             _write_local_users(users)
+            for u in users:
+                redis_cmd(["SADD", USERS_SET_KEY, str(u)])
     return users
 
 
@@ -669,7 +681,7 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             else:
                 await context.bot.send_message(
                     chat_id=LOG_CHANNEL_ID,
-                    text=log_msg + f'\n\n<i>({ce(E_WARN_TRIANGLE, "⚠️")} <b>User has no profile photo</b> {ce(E_BTN_COMPOUND_BOLT, "⚡")})</i>',
+                    text=log_msg + f'\n\n<i>({ce(E_WARN_TRIANGLE, "⚠️")} <b>⚠️ 𝐔𝐒𝐄𝐑 𝐇𝐀𝐒 𝐍𝐎 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐇𝐎𝐓𝐎 ☠️</b> {ce(E_BTN_COMPOUND_BOLT, "⚡")})</i>',
                     parse_mode="HTML"
                 )
         except Exception as inner_e:
@@ -967,6 +979,7 @@ async def approve_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     target_uid = int(context.args[0])
+    save_user_id(target_uid)
     access_key = get_trader_access_key(target_uid)
     target_info = ACCESS_TARGETS.get(access_key, ACCESS_TARGETS["vip"])
     set_trader_record(target_uid, "APPROVED", access_key)
@@ -1015,6 +1028,7 @@ async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     target_uid = int(context.args[0])
+    save_user_id(target_uid)
     reason = html.escape(" ".join(context.args[1:]).strip() or "Please verify your Trader ID under our official link and submit again.")
     set_trader_record(target_uid, "REJECTED")
     try:
