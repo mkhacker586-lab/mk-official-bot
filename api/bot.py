@@ -503,6 +503,12 @@ def get_full_activity_stats() -> dict:
     }
 
 
+def _stats_refresh_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [btn("𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐓𝐀𝐓𝐒", "primary", E_SWIRL_BLUE, callback_data="admin_refresh_stats")],
+    ])
+
+
 def build_stats_message(st: dict) -> str:
     redis_ok = redis_enabled()
     storage_mode = "Upstash Redis (Permanent)" if redis_ok else "Temporary (/tmp)"
@@ -512,8 +518,8 @@ def build_stats_message(st: dict) -> str:
         f'{ce(E_SHOOTING_STAR, "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce(E_SHOOTING_STAR, "📊")}\n\n'
         f'{ce(E_DIAMOND, "💎")} 𝐏𝐄𝐑𝐌𝐀𝐍𝐄𝐍𝐓 𝐃𝐀𝐓𝐀𝐁𝐀𝐒𝐄\n'
         f'{ce(E_PEOPLE_GROUP, "👥")} <b>Saved Users (Permanent):</b> <code>{st["total_users"]}</code>\n'
-        f'{ce(E_LIGHTNING, "⚡")} <b>Unique /start Users:</b> <code>{st["start_unique_users"]}</code>\n'
-        f'{ce(E_TARGET_RING, "🎯")} <b>Unique Join Users:</b> <code>{st["join_unique_users"]}</code>\n'
+        f'{ce(E_LIGHTNING, "⚡")} <b>Total /start Users:</b> <code>{st["start_unique_users"]}</code>\n'
+        f'{ce(E_TARGET_RING, "🎯")} <b>Total Join Users:</b> <code>{st["join_unique_users"]}</code>\n'
         f'{ce(E_BELL_GOLD, "🔔")} <b>Active Alerts Users:</b> <code>{st["alerts_active_users"]}</code>\n\n'
         f'{ce(E_BTN_SESSION_CAL, "📅")} 𝐃𝐀𝐈𝐋𝐘 ({html.escape(str(st["day_str"]))} 𝐏𝐊𝐓)\n'
         f'• <b>/start:</b> <code>{st["start_daily"]}</code>  |  <b>Join Requests:</b> <code>{st["join_daily"]}</code>\n\n'
@@ -525,8 +531,7 @@ def build_stats_message(st: dict) -> str:
         f'{ce(E_CHECK_GREEN, "✅")} <b>Accuracy:</b> <b>{st["win_rate"]}% ({st["wins"]}W / {st["losses"]}L)</b>\n'
         f'{ce(E_SHIELD_BLUE, "🛡")} <b>Storage:</b> <b>{html.escape(storage_mode)}</b>{err_line}\n'
         f'{ce(E_FIRE, "🔥")} <b>Status:</b> <b>Online & Permanent</b>'
-    )"
-
+    )
 
 
 def _read_local_users() -> set:
@@ -1345,10 +1350,7 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     save_user_permanent(user, "interaction")
     st = get_full_activity_stats()
     stats_text = build_stats_message(st)
-    kb = InlineKeyboardMarkup([
-        [btn("🔄 𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐓𝐀𝐓𝐒", "primary", E_LIGHTNING, callback_data="admin_refresh_stats")],
-    ])
-    await update.message.reply_text(stats_text, reply_markup=kb, parse_mode="HTML")
+    await update.message.reply_text(stats_text, reply_markup=_stats_refresh_keyboard(), parse_mode="HTML")
 
 
 # Admin Broadcast Command (/broadcast <message> or reply to a message with /broadcast)
@@ -1729,7 +1731,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
     data = query.data
     user_display = get_user_display_name(update)
 
-        if data == "admin_refresh_stats":
+    if data == "admin_refresh_stats":
         if not query.from_user or query.from_user.id != ADMIN_USER_ID:
             return
         st = get_full_activity_stats()
@@ -1744,7 +1746,6 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             )
         except Exception:
             pass
-
 
     elif data == "pending_open_dashboard":
         try:
