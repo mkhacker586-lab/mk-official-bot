@@ -5,6 +5,7 @@ import datetime
 import json
 import html
 import random
+import re
 import urllib.request
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
@@ -36,26 +37,34 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _clean_webhook_url(raw_url: str) -> str:
+    cleaned = (raw_url or "").strip().strip('"').strip("'").strip("[]<>")
+    match = re.search(r"https?://[^\s<>\"']+", cleaned)
+    if match:
+        return match.group(0).rstrip("]>\"'")
+    return cleaned
+
+
 # ==========================================
 # ⚙ ADMIN & BOT SETTINGS:
 # ==========================================
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "8744737316:AAE0yEkRY3jlLfEQkTokgutiIo1P0k_vCT0").strip()
 BOT_NAME = "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓"
 BOT_USERNAME = "@MK_TRADER_OFFICIAL_BOT"
-WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "[https://mk-official-bot.vercel.app/api/bot](https://mk-official-bot.vercel.app/api/bot)").strip()
+WEBHOOK_URL = _clean_webhook_url(os.environ.get("WEBHOOK_URL", "https://mk-official-bot.vercel.app/api/bot"))
 LOG_CHANNEL_ID = _env_int("LOG_CHANNEL_ID", -1003724080321)
 VERIFY_CHANNEL_ID = _env_int("VERIFY_CHANNEL_ID", -1003873965542)
 BROADCAST_CHANNEL_ID = _env_int("BROADCAST_CHANNEL_ID", -1003770321016)
 
-CHANNEL_LINK = "[https://t.me/+FdbFgVgsoT41ZGU8](https://t.me/+FdbFgVgsoT41ZGU8)"
-QUOTEX_LINK = "[https://broker-qx.pro/?lid=2428520](https://broker-qx.pro/?lid=2428520)"
-ADMIN_USERNAME = "[https://t.me/MK_TRADER586](https://t.me/MK_TRADER586)"
+CHANNEL_LINK = "https://t.me/+FdbFgVgsoT41ZGU8"
+QUOTEX_LINK = "https://broker-qx.pro/?lid=2428520"
+ADMIN_USERNAME = "https://t.me/MK_TRADER586"
 ADMIN_USER_ID = _env_int("ADMIN_USER_ID", 7588675873)
 
 # Requested Access Channel Links
-VIP_GROUP_LINK = "[https://t.me/+sNwS3c-9Uqg4NTlk](https://t.me/+sNwS3c-9Uqg4NTlk)"
-COMPOUND_GROUP_LINK = "[https://t.me/+_IJyr3uY2xU5ZTFk](https://t.me/+_IJyr3uY2xU5ZTFk)"
-TOURNAMENT_GROUP_LINK = "[https://t.me/+tYB-2hP6JBRmZDc0](https://t.me/+tYB-2hP6JBRmZDc0)"
+VIP_GROUP_LINK = "https://t.me/+sNwS3c-9Uqg4NTlk"
+COMPOUND_GROUP_LINK = "https://t.me/+_IJyr3uY2xU5ZTFk"
+TOURNAMENT_GROUP_LINK = "https://t.me/+tYB-2hP6JBRmZDc0"
 
 E_DIAMOND = "5427168083074628963"
 E_BTN_COMPOUND_BOLT = "5224607267797606837"
@@ -86,7 +95,7 @@ ACCESS_TARGETS = {
 }
 
 # Upstash Redis Settings (Vercel Environment Variables mein set karein)
-UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().strip('"').strip("'").rstrip("/")
+UPSTASH_REDIS_REST_URL = _clean_webhook_url(os.environ.get("UPSTASH_REDIS_REST_URL", "")).rstrip("/")
 UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip().strip('"').strip("'")
 LAST_REDIS_ERROR = ""
 # ==========================================
@@ -492,6 +501,34 @@ def get_full_activity_stats() -> dict:
         "win_rate": win_rate,
         "channel_posts_sent": 0,
     }
+
+
+def build_stats_message(st: dict) -> str:
+    redis_ok = redis_enabled()
+    storage_mode = "Upstash Redis (Permanent)" if redis_ok else "Temporary (/tmp)"
+    err_line = f'\n{ce(E_WARN_TRIANGLE, "⚠️")} <b>Error:</b> <code>{html.escape(LAST_REDIS_ERROR)}</code>' if LAST_REDIS_ERROR else ""
+
+    return (
+        f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
+        f'{ce(E_SHOOTING_STAR, "📊")} <b>𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒</b> {ce(E_SHOOTING_STAR, "📊")}\n'
+        f'━━━━━━━━━━━━━━━━━━\n\n'
+        f'{ce(E_DIAMOND, "💎")} <b>PERMANENT DATABASE</b>\n'
+        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Saved Users (Permanent):</b> <code>{st["total_users"]}</code>\n'
+        f'{ce(E_LIGHTNING, "⚡")} <b>Unique /start Users:</b> <code>{st["start_unique_users"]}</code>\n'
+        f'{ce(E_TARGET_RING, "🎯")} <b>Unique Join Users:</b> <code>{st["join_unique_users"]}</code>\n'
+        f'{ce(E_BELL_GOLD, "🔔")} <b>Active Alerts Users:</b> <code>{st["alerts_active_users"]}</code>\n\n'
+        f'{ce(E_BTN_SESSION_CAL, "📅")} <b>DAILY ({st["day_str"]} PKT)</b>\n'
+        f'• <b>/start:</b> <code>{st["start_daily"]}</code>  |  <b>Join Requests:</b> <code>{st["join_daily"]}</code>\n\n'
+        f'{ce(E_SHOOTING_STAR, "🗓")} <b>MONTHLY ({st["month_str"]})</b>\n'
+        f'• <b>/start:</b> <code>{st["start_monthly"]}</code>  |  <b>Join Requests:</b> <code>{st["join_monthly"]}</code>\n\n'
+        f'{ce(E_TROPHY_CUP, "🏆")} <b>LIFETIME (ALL-TIME)</b>\n'
+        f'• <b>/start:</b> <code>{st["start_lifetime"]}</code>  |  <b>Join Requests:</b> <code>{st["join_lifetime"]}</code>\n'
+        f'• <b>Auto-Posts Sent:</b> <code>{st["channel_posts_sent"]}</code>\n\n'
+        f'━━━━━━━━━━━━━━━━━━\n'
+        f'{ce(E_CHECK_GREEN, "✅")} <b>Accuracy:</b> <b>{st["win_rate"]}% ({st["wins"]}W / {st["losses"]}L)</b>\n'
+        f'{ce(E_SHIELD_BLUE, "🛡")} <b>Storage:</b> <b>{html.escape(storage_mode)}</b>{err_line}\n'
+        f'{ce(E_FIRE, "🔥")} <b>Status:</b> <b>Online & Permanent</b>'
+    )
 
 
 def _read_local_users() -> set:
@@ -991,11 +1028,11 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
     kb = InlineKeyboardMarkup([
         [btn("𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
         [
-            btn("𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CROWN, url="[https://t.me/m/jY55Z4p_Yzhk](https://t.me/m/jY55Z4p_Yzhk)"),
-            btn("𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘", "danger", E_SHIELD_BADGE, url="[https://t.me/m/i7Y4TWPaMWZk](https://t.me/m/i7Y4TWPaMWZk)"),
+            btn("𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CROWN, url="https://t.me/m/jY55Z4p_Yzhk"),
+            btn("𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘", "danger", E_SHIELD_BADGE, url="https://t.me/m/i7Y4TWPaMWZk"),
         ],
         [
-            btn("𝐕𝐈𝐏 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐂𝐄𝐒𝐒", "primary", E_DIAMOND, url="[https://t.me/m/7LE78wShYTc0](https://t.me/m/7LE78wShYTc0)"),
+            btn("𝐕𝐈𝐏 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐂𝐄𝐒𝐒", "primary", E_DIAMOND, url="https://t.me/m/7LE78wShYTc0"),
             btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
         ],
         [btn("𝐕𝐈𝐄𝐖 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK)],
@@ -1031,10 +1068,14 @@ async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user or user.id != ADMIN_USER_ID:
         return
     save_user_permanent(user, "start")
-    target_url = context.args[0].strip() if context.args else WEBHOOK_URL
+    raw_arg = " ".join(context.args).strip() if context.args else WEBHOOK_URL
+    target_url = _clean_webhook_url(raw_arg)
+    if not (target_url.startswith("https://") or target_url.startswith("http://")):
+        target_url = _clean_webhook_url(WEBHOOK_URL)
+
     allowed = json.dumps(["message", "callback_query", "chat_join_request", "channel_post", "edited_channel_post"])
     api_url = (
-        f"[https://api.telegram.org/bot](https://api.telegram.org/bot){TELEGRAM_BOT_TOKEN}/setWebhook"
+        f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/setWebhook"
         f"?url={urllib.parse.quote(target_url, safe='')}&allowed_updates={urllib.parse.quote(allowed, safe='')}"
     )
     try:
@@ -1305,33 +1346,7 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     save_user_permanent(user, "interaction")
     st = get_full_activity_stats()
-    redis_ok = redis_enabled()
-    storage_mode = "Upstash Redis (Permanent - Never Resets)" if redis_ok else "Temporary (/tmp) - Set Redis Env Vars!"
-    err_line = f'\n{ce(E_WARN_TRIANGLE, "⚠️")} <b>Redis Note:</b> <code>{html.escape(LAST_REDIS_ERROR)}</code>' if LAST_REDIS_ERROR else ""
-
-    stats_text = (
-        f'{ce(E_SHOOTING_STAR, "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce(E_SHOOTING_STAR, "📊")}\n'
-        f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n\n'
-        f'{ce(E_CROWN, "👥")} <b>PERMANENT SAVED DATABASE:</b>\n'
-        f'• <b>Total Saved Users (Broadcast List):</b> <code>{st["total_users"]}</code>\n'
-        f'• <b>Unique /start Users:</b> <code>{st["start_unique_users"]}</code>\n'
-        f'• <b>Unique Join Request Users:</b> <code>{st["join_unique_users"]}</code>\n'
-        f'• <b>Alerts Active Users:</b> <code>{st["alerts_active_users"]}</code>\n\n'
-        f'{ce(E_LIGHTNING, "⚡")} <b>DAILY STATS ({st["day_str"]} PKT):</b>\n'
-        f'• <b>Today /start Count:</b> <code>{st["start_daily"]}</code>\n'
-        f'• <b>Today Join Requests:</b> <code>{st["join_daily"]}</code>\n\n'
-        f'{ce(E_BTN_SESSION_CAL, "📅")} <b>MONTHLY STATS ({st["month_str"]}):</b>\n'
-        f'• <b>Monthly /start Count:</b> <code>{st["start_monthly"]}</code>\n'
-        f'• <b>Monthly Join Requests:</b> <code>{st["join_monthly"]}</code>\n\n'
-        f'{ce(E_TROPHY_CUP, "🏆")} <b>LIFETIME STATS (ALL-TIME):</b>\n'
-        f'• <b>Lifetime /start Count:</b> <code>{st["start_lifetime"]}</code>\n'
-        f'• <b>Lifetime Join Requests:</b> <code>{st["join_lifetime"]}</code>\n'
-        f'• <b>Channel Auto-Posts Dispatched:</b> <code>{st["channel_posts_sent"]}</code>\n\n'
-        f'{ce(E_CHECK_GREEN, "✅")} <b>Signal Accuracy:</b> <b>{st["win_rate"]}% ({st["wins"]}W / {st["losses"]}L)</b>\n'
-        f'{ce(E_TARGET_RING, "📢")} <b>Broadcast Channel ID:</b> <code>{BROADCAST_CHANNEL_ID}</code>\n'
-        f'{ce(E_SHIELD_BLUE, "💾")} <b>Storage Mode:</b> <b>{html.escape(storage_mode)}</b>{err_line}\n\n'
-        f'{ce(E_CHECK_GREEN, "🤖")} <b>Bot Status:</b> <b>Online & Permanent</b> {ce(E_FOUR_STARS, "🟢")}'
-    )
+    stats_text = build_stats_message(st)
     kb = InlineKeyboardMarkup([
         [btn("🔄 𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐓𝐀𝐓𝐒", "primary", E_LIGHTNING, callback_data="admin_refresh_stats")],
     ])
@@ -1429,7 +1444,7 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(parts) < 3 or not parts[0]:
         await update.message.reply_text(
             f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b>\n'
-            f'<code>/send_btn Your message here | JOIN CHANNEL | [https://t.me/](https://t.me/)... | CONTACT OWNER | [https://t.me/MK_TRADER586](https://t.me/MK_TRADER586)</code>',
+            f'<code>/send_btn Your message here | JOIN CHANNEL | https://t.me/... | CONTACT OWNER | https://t.me/MK_TRADER586</code>',
             parse_mode="HTML"
         )
         return
@@ -1656,7 +1671,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
 
     admin_kb = InlineKeyboardMarkup([
         [btn("💬 𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", E_CHAT_BUBBLE, url=f"tg://user?id={user.id}")],
-        [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url="[https://t.me/MK_TRADER_OFFICIAL_BOT](https://t.me/MK_TRADER_OFFICIAL_BOT)")],
+        [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url="https://t.me/MK_TRADER_OFFICIAL_BOT")],
     ])
 
     try:
@@ -1720,32 +1735,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         if not query.from_user or query.from_user.id != ADMIN_USER_ID:
             return
         st = get_full_activity_stats()
-        redis_ok = redis_enabled()
-        storage_mode = "Upstash Redis (Permanent - Never Resets)" if redis_ok else "Temporary (/tmp) - Set Redis Env Vars!"
-        err_line = f'\n{ce(E_WARN_TRIANGLE, "⚠️")} <b>Redis Note:</b> <code>{html.escape(LAST_REDIS_ERROR)}</code>' if LAST_REDIS_ERROR else ""
-        stats_text = (
-            f'{ce(E_SHOOTING_STAR, "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce(E_SHOOTING_STAR, "📊")}\n'
-            f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n\n'
-            f'{ce(E_CROWN, "👥")} <b>PERMANENT SAVED DATABASE:</b>\n'
-            f'• <b>Total Saved Users (Broadcast List):</b> <code>{st["total_users"]}</code>\n'
-            f'• <b>Unique /start Users:</b> <code>{st["start_unique_users"]}</code>\n'
-            f'• <b>Unique Join Request Users:</b> <code>{st["join_unique_users"]}</code>\n'
-            f'• <b>Alerts Active Users:</b> <code>{st["alerts_active_users"]}</code>\n\n'
-            f'{ce(E_LIGHTNING, "⚡")} <b>DAILY STATS ({st["day_str"]} PKT):</b>\n'
-            f'• <b>Today /start Count:</b> <code>{st["start_daily"]}</code>\n'
-            f'• <b>Today Join Requests:</b> <code>{st["join_daily"]}</code>\n\n'
-            f'{ce(E_BTN_SESSION_CAL, "📅")} <b>MONTHLY STATS ({st["month_str"]}):</b>\n'
-            f'• <b>Monthly /start Count:</b> <code>{st["start_monthly"]}</code>\n'
-            f'• <b>Monthly Join Requests:</b> <code>{st["join_monthly"]}</code>\n\n'
-            f'{ce(E_TROPHY_CUP, "🏆")} <b>LIFETIME STATS (ALL-TIME):</b>\n'
-            f'• <b>Lifetime /start Count:</b> <code>{st["start_lifetime"]}</code>\n'
-            f'• <b>Lifetime Join Requests:</b> <code>{st["join_lifetime"]}</code>\n'
-            f'• <b>Channel Auto-Posts Dispatched:</b> <code>{st["channel_posts_sent"]}</code>\n\n'
-            f'{ce(E_CHECK_GREEN, "✅")} <b>Signal Accuracy:</b> <b>{st["win_rate"]}% ({st["wins"]}W / {st["losses"]}L)</b>\n'
-            f'{ce(E_TARGET_RING, "📢")} <b>Broadcast Channel ID:</b> <code>{BROADCAST_CHANNEL_ID}</code>\n'
-            f'{ce(E_SHIELD_BLUE, "💾")} <b>Storage Mode:</b> <b>{html.escape(storage_mode)}</b>{err_line}\n\n'
-            f'{ce(E_CHECK_GREEN, "🤖")} <b>Bot Status:</b> <b>Online & Permanent</b> {ce(E_FOUR_STARS, "🟢")}'
-        )
+        stats_text = build_stats_message(st)
         kb = InlineKeyboardMarkup([
             [btn("🔄 𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐓𝐀𝐓𝐒", "primary", E_LIGHTNING, callback_data="admin_refresh_stats")],
         ])
