@@ -509,26 +509,24 @@ def build_stats_message(st: dict) -> str:
     err_line = f'\n{ce(E_WARN_TRIANGLE, "⚠️")} <b>Error:</b> <code>{html.escape(LAST_REDIS_ERROR)}</code>' if LAST_REDIS_ERROR else ""
 
     return (
-        f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-        f'{ce(E_SHOOTING_STAR, "📊")} <b>𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒</b> {ce(E_SHOOTING_STAR, "📊")}\n'
-        f'━━━━━━━━━━━━━━━━━━\n\n'
-        f'{ce(E_DIAMOND, "💎")} <b>PERMANENT DATABASE</b>\n'
+        f'{ce(E_SHOOTING_STAR, "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce(E_SHOOTING_STAR, "📊")}\n\n'
+        f'{ce(E_DIAMOND, "💎")} 𝐏𝐄𝐑𝐌𝐀𝐍𝐄𝐍𝐓 𝐃𝐀𝐓𝐀𝐁𝐀𝐒𝐄\n'
         f'{ce(E_PEOPLE_GROUP, "👥")} <b>Saved Users (Permanent):</b> <code>{st["total_users"]}</code>\n'
         f'{ce(E_LIGHTNING, "⚡")} <b>Unique /start Users:</b> <code>{st["start_unique_users"]}</code>\n'
         f'{ce(E_TARGET_RING, "🎯")} <b>Unique Join Users:</b> <code>{st["join_unique_users"]}</code>\n'
         f'{ce(E_BELL_GOLD, "🔔")} <b>Active Alerts Users:</b> <code>{st["alerts_active_users"]}</code>\n\n'
-        f'{ce(E_BTN_SESSION_CAL, "📅")} <b>DAILY ({st["day_str"]} PKT)</b>\n'
+        f'{ce(E_BTN_SESSION_CAL, "📅")} 𝐃𝐀𝐈𝐋𝐘 ({html.escape(str(st["day_str"]))} 𝐏𝐊𝐓)\n'
         f'• <b>/start:</b> <code>{st["start_daily"]}</code>  |  <b>Join Requests:</b> <code>{st["join_daily"]}</code>\n\n'
-        f'{ce(E_SHOOTING_STAR, "🗓")} <b>MONTHLY ({st["month_str"]})</b>\n'
+        f'{ce(E_SHOOTING_STAR, "🗓")} 𝐌𝐎𝐍𝐓𝐇𝐋𝐘 ({html.escape(str(st["month_str"]))})\n'
         f'• <b>/start:</b> <code>{st["start_monthly"]}</code>  |  <b>Join Requests:</b> <code>{st["join_monthly"]}</code>\n\n'
-        f'{ce(E_TROPHY_CUP, "🏆")} <b>LIFETIME (ALL-TIME)</b>\n'
+        f'{ce(E_TROPHY_CUP, "🏆")} 𝐋𝐈𝐅𝐄𝐓𝐈𝐌𝐄 (𝐀𝐋𝐋-𝐓𝐈𝐌𝐄)\n'
         f'• <b>/start:</b> <code>{st["start_lifetime"]}</code>  |  <b>Join Requests:</b> <code>{st["join_lifetime"]}</code>\n'
         f'• <b>Auto-Posts Sent:</b> <code>{st["channel_posts_sent"]}</code>\n\n'
-        f'━━━━━━━━━━━━━━━━━━\n'
         f'{ce(E_CHECK_GREEN, "✅")} <b>Accuracy:</b> <b>{st["win_rate"]}% ({st["wins"]}W / {st["losses"]}L)</b>\n'
         f'{ce(E_SHIELD_BLUE, "🛡")} <b>Storage:</b> <b>{html.escape(storage_mode)}</b>{err_line}\n'
         f'{ce(E_FIRE, "🔥")} <b>Status:</b> <b>Online & Permanent</b>'
-    )
+    )"
+
 
 
 def _read_local_users() -> set:
@@ -1731,18 +1729,22 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
     data = query.data
     user_display = get_user_display_name(update)
 
-    if data == "admin_refresh_stats":
+        if data == "admin_refresh_stats":
         if not query.from_user or query.from_user.id != ADMIN_USER_ID:
             return
         st = get_full_activity_stats()
         stats_text = build_stats_message(st)
-        kb = InlineKeyboardMarkup([
-            [btn("🔄 𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐓𝐀𝐓𝐒", "primary", E_LIGHTNING, callback_data="admin_refresh_stats")],
-        ])
         try:
-            await context.bot.edit_message_text(stats_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML")
+            await context.bot.edit_message_text(
+                stats_text,
+                chat_id=chat_id,
+                message_id=message_id,
+                reply_markup=_stats_refresh_keyboard(),
+                parse_mode="HTML"
+            )
         except Exception:
             pass
+
 
     elif data == "pending_open_dashboard":
         try:
