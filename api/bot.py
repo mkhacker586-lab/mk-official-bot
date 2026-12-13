@@ -42,20 +42,20 @@ def _env_int(name: str, default: int) -> int:
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "8744737316:AAE0yEkRY3jlLfEQkTokgutiIo1P0k_vCT0").strip()
 BOT_NAME = "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓"
 BOT_USERNAME = "@MK_TRADER_OFFICIAL_BOT"
-WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "https://mk-official-bot.vercel.app/api/bot").strip()
+WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "[https://mk-official-bot.vercel.app/api/bot](https://mk-official-bot.vercel.app/api/bot)").strip()
 LOG_CHANNEL_ID = _env_int("LOG_CHANNEL_ID", -1003724080321)
 VERIFY_CHANNEL_ID = _env_int("VERIFY_CHANNEL_ID", -1003873965542)
 BROADCAST_CHANNEL_ID = _env_int("BROADCAST_CHANNEL_ID", -1003770321016)
 
-CHANNEL_LINK = "https://t.me/+FdbFgVgsoT41ZGU8"
-QUOTEX_LINK = "https://broker-qx.pro/?lid=2428520"
-ADMIN_USERNAME = "https://t.me/MK_TRADER586"
+CHANNEL_LINK = "[https://t.me/+FdbFgVgsoT41ZGU8](https://t.me/+FdbFgVgsoT41ZGU8)"
+QUOTEX_LINK = "[https://broker-qx.pro/?lid=2428520](https://broker-qx.pro/?lid=2428520)"
+ADMIN_USERNAME = "[https://t.me/MK_TRADER586](https://t.me/MK_TRADER586)"
 ADMIN_USER_ID = _env_int("ADMIN_USER_ID", 7588675873)
 
 # Requested Access Channel Links
-VIP_GROUP_LINK = "https://t.me/+sNwS3c-9Uqg4NTlk"
-COMPOUND_GROUP_LINK = "https://t.me/+_IJyr3uY2xU5ZTFk"
-TOURNAMENT_GROUP_LINK = "https://t.me/+tYB-2hP6JBRmZDc0"
+VIP_GROUP_LINK = "[https://t.me/+sNwS3c-9Uqg4NTlk](https://t.me/+sNwS3c-9Uqg4NTlk)"
+COMPOUND_GROUP_LINK = "[https://t.me/+_IJyr3uY2xU5ZTFk](https://t.me/+_IJyr3uY2xU5ZTFk)"
+TOURNAMENT_GROUP_LINK = "[https://t.me/+tYB-2hP6JBRmZDc0](https://t.me/+tYB-2hP6JBRmZDc0)"
 
 E_DIAMOND = "5427168083074628963"
 E_BTN_COMPOUND_BOLT = "5224607267797606837"
@@ -153,15 +153,21 @@ E_LOCK_BLUE = "5296369303661067030"
 
 WAITING_FOR_TRADER_ID = 1
 
+# Permanent Redis Keys (NEVER RESET)
 JOIN_COUNTER_KEY = "mk_bot:join_counter"
 START_COUNTER_KEY = "mk_bot:start_counter"
 USERS_SET_KEY = "mk_bot:users_set"
+JOIN_USERS_SET_KEY = "mk_bot:join_users_set"
+START_USERS_SET_KEY = "mk_bot:start_users_set"
+USERS_META_HASH_KEY = "mk_bot:users_meta"
 WIN_COUNTER_KEY = "mk_bot:signal_wins"
 LOSS_COUNTER_KEY = "mk_bot:signal_losses"
 ALERTS_OPT_OUT_KEY = "mk_bot:alerts_off_users"
 VERIFIED_USERS_HASH_KEY = "mk_bot:verified_traders"
+CHANNEL_POST_COUNTER_KEY = "mk_bot:channel_posts_sent"
+PROCESSED_POSTS_SET_KEY = "mk_bot:processed_channel_posts"
 
-# Fallback /tmp paths
+# Fallback /tmp paths (only if Redis is not configured)
 JOIN_COUNTER_FILE = "/tmp/join_counter_mk.txt"
 START_COUNTER_FILE = "/tmp/start_counter_mk.txt"
 USERS_DB_FILE = "/tmp/users_db_mk.json"
@@ -169,6 +175,7 @@ WIN_COUNTER_FILE = "/tmp/win_counter_mk.txt"
 LOSS_COUNTER_FILE = "/tmp/loss_counter_mk.txt"
 ALERTS_OFF_FILE = "/tmp/alerts_off_mk.json"
 VERIFIED_USERS_FILE = "/tmp/verified_traders_mk.json"
+PERIOD_COUNTS_FILE = "/tmp/period_counts_mk.json"
 
 OTC_ASSETS = [
     "USD/PHP (OTC)",
@@ -201,6 +208,10 @@ FUTURE_ASSETS_POOL = [
     ("USD/PHP (OTC)", "UP (CALL)", "Micro Channel + Buyer Pressure"),
     ("EUR/USD (OTC)", "DOWN (PUT)", "Lower High + Rejection Candle"),
 ]
+
+
+def get_pkt_now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
 
 
 def redis_enabled() -> bool:
@@ -242,6 +253,35 @@ def redis_cmd(args: list):
         return None
 
 
+def redis_pipeline(commands: list):
+    global LAST_REDIS_ERROR
+    if not redis_enabled():
+        LAST_REDIS_ERROR = "Set UPSTASH_REDIS_REST_URL & UPSTASH_REDIS_REST_TOKEN in Vercel Env Vars"
+        return None
+    url = f"{UPSTASH_REDIS_REST_URL}/pipeline"
+    payload = json.dumps(commands).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {UPSTASH_REDIS_REST_TOKEN}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data, list):
+                LAST_REDIS_ERROR = ""
+                return [item.get("result") if isinstance(item, dict) else item for item in data]
+            return None
+    except Exception as e:
+        LAST_REDIS_ERROR = str(e)
+        logging.error(f"Upstash Redis pipeline error: {e}")
+        return None
+
+
 def ce(emoji_id: str, fallback: str) -> str:
     return f'<tg-emoji emoji-id="{emoji_id}">{fallback}</tg-emoji>'
 
@@ -262,6 +302,8 @@ def _key_to_redis_and_file(key_or_file: str):
         return WIN_COUNTER_KEY, WIN_COUNTER_FILE
     if key_or_file == LOSS_COUNTER_KEY or "loss" in key_or_file:
         return LOSS_COUNTER_KEY, LOSS_COUNTER_FILE
+    if key_or_file == CHANNEL_POST_COUNTER_KEY:
+        return CHANNEL_POST_COUNTER_KEY, "/tmp/channel_posts_mk.txt"
     return START_COUNTER_KEY, START_COUNTER_FILE
 
 
@@ -287,37 +329,169 @@ def _write_local_int(file_path: str, val: int):
 
 def get_next_count(key_or_file: str) -> int:
     redis_key, file_path = _key_to_redis_and_file(key_or_file)
-    current_local = _read_local_int(file_path)
-
     if redis_enabled():
         res = redis_cmd(["INCR", redis_key])
         if res is not None:
             try:
                 val = int(res)
-                if val < current_local + 1 and current_local > 0:
-                    redis_cmd(["SET", redis_key, str(current_local + 1)])
-                    val = current_local + 1
                 _write_local_int(file_path, val)
                 return val
             except Exception:
                 pass
 
-    next_val = current_local + 1
+    next_val = _read_local_int(file_path) + 1
     _write_local_int(file_path, next_val)
     return next_val
 
 
 def get_current_count(key_or_file: str) -> int:
     redis_key, file_path = _key_to_redis_and_file(key_or_file)
-    local_val = _read_local_int(file_path)
-
     if redis_enabled():
         res = redis_cmd(["GET", redis_key])
         if res is not None and str(res).strip().isdigit():
-            redis_val = int(str(res).strip())
-            return max(redis_val, local_val)
+            return int(str(res).strip())
+        if res is None and not LAST_REDIS_ERROR:
+            return 0
+    return _read_local_int(file_path)
 
-    return local_val
+
+def _read_local_period_dict() -> dict:
+    try:
+        if os.path.exists(PERIOD_COUNTS_FILE):
+            with open(PERIOD_COUNTS_FILE, "r") as f:
+                raw = f.read().strip()
+                if raw:
+                    return json.loads(raw)
+    except Exception:
+        pass
+    return {}
+
+
+def _write_local_period_dict(data: dict):
+    try:
+        with open(PERIOD_COUNTS_FILE, "w") as f:
+            f.write(json.dumps(data))
+    except Exception:
+        pass
+
+
+def increment_activity_counters(event_type: str) -> dict:
+    now_pkt = get_pkt_now()
+    day_str = now_pkt.strftime("%Y-%m-%d")
+    month_str = now_pkt.strftime("%Y-%m")
+
+    if event_type == "join":
+        life_key = JOIN_COUNTER_KEY
+        month_key = f"mk_bot:join_monthly:{month_str}"
+        day_key = f"mk_bot:join_daily:{day_str}"
+    else:
+        life_key = START_COUNTER_KEY
+        month_key = f"mk_bot:start_monthly:{month_str}"
+        day_key = f"mk_bot:start_daily:{day_str}"
+
+    if redis_enabled():
+        res = redis_pipeline([
+            ["INCR", life_key],
+            ["INCR", month_key],
+            ["INCR", day_key],
+        ])
+        if isinstance(res, list) and len(res) == 3 and all(x is not None for x in res):
+            return {
+                "lifetime": int(res[0]),
+                "monthly": int(res[1]),
+                "daily": int(res[2]),
+                "day_str": day_str,
+                "month_str": month_str,
+            }
+
+    p = _read_local_period_dict()
+    p[life_key] = int(p.get(life_key, 0)) + 1
+    p[month_key] = int(p.get(month_key, 0)) + 1
+    p[day_key] = int(p.get(day_key, 0)) + 1
+    _write_local_period_dict(p)
+    return {
+        "lifetime": p[life_key],
+        "monthly": p[month_key],
+        "daily": p[day_key],
+        "day_str": day_str,
+        "month_str": month_str,
+    }
+
+
+def get_full_activity_stats() -> dict:
+    now_pkt = get_pkt_now()
+    day_str = now_pkt.strftime("%Y-%m-%d")
+    month_str = now_pkt.strftime("%Y-%m")
+
+    keys = [
+        START_COUNTER_KEY,
+        f"mk_bot:start_monthly:{month_str}",
+        f"mk_bot:start_daily:{day_str}",
+        JOIN_COUNTER_KEY,
+        f"mk_bot:join_monthly:{month_str}",
+        f"mk_bot:join_daily:{day_str}",
+        WIN_COUNTER_KEY,
+        LOSS_COUNTER_KEY,
+        CHANNEL_POST_COUNTER_KEY,
+    ]
+
+    if redis_enabled():
+        res = redis_pipeline([["GET", k] for k in keys] + [
+            ["SCARD", USERS_SET_KEY],
+            ["SCARD", START_USERS_SET_KEY],
+            ["SCARD", JOIN_USERS_SET_KEY],
+            ["SCARD", ALERTS_OPT_OUT_KEY],
+        ])
+        if isinstance(res, list) and len(res) == len(keys) + 4:
+            vals = [int(x) if (x is not None and str(x).strip().isdigit()) else 0 for x in res]
+            total_u = max(vals[9], len(_read_local_users()))
+            alerts_off = vals[12]
+            wins, losses = vals[6], vals[7]
+            tot_sig = wins + losses
+            win_rate = round((wins / tot_sig) * 100, 1) if tot_sig > 0 else 88.5
+            return {
+                "day_str": day_str,
+                "month_str": month_str,
+                "total_users": total_u,
+                "start_unique_users": vals[10],
+                "join_unique_users": vals[11],
+                "alerts_active_users": max(0, total_u - alerts_off),
+                "start_lifetime": vals[0],
+                "start_monthly": vals[1],
+                "start_daily": vals[2],
+                "join_lifetime": vals[3],
+                "join_monthly": vals[4],
+                "join_daily": vals[5],
+                "wins": wins,
+                "losses": losses,
+                "win_rate": win_rate,
+                "channel_posts_sent": vals[8],
+            }
+
+    p = _read_local_period_dict()
+    local_u = _read_local_users()
+    wins = _read_local_int(WIN_COUNTER_FILE)
+    losses = _read_local_int(LOSS_COUNTER_FILE)
+    tot_sig = wins + losses
+    win_rate = round((wins / tot_sig) * 100, 1) if tot_sig > 0 else 88.5
+    return {
+        "day_str": day_str,
+        "month_str": month_str,
+        "total_users": len(local_u),
+        "start_unique_users": 0,
+        "join_unique_users": 0,
+        "alerts_active_users": len(local_u),
+        "start_lifetime": int(p.get(START_COUNTER_KEY, _read_local_int(START_COUNTER_FILE))),
+        "start_monthly": int(p.get(f"mk_bot:start_monthly:{month_str}", 0)),
+        "start_daily": int(p.get(f"mk_bot:start_daily:{day_str}", 0)),
+        "join_lifetime": int(p.get(JOIN_COUNTER_KEY, _read_local_int(JOIN_COUNTER_FILE))),
+        "join_monthly": int(p.get(f"mk_bot:join_monthly:{month_str}", 0)),
+        "join_daily": int(p.get(f"mk_bot:join_daily:{day_str}", 0)),
+        "wins": wins,
+        "losses": losses,
+        "win_rate": win_rate,
+        "channel_posts_sent": 0,
+    }
 
 
 def _read_local_users() -> set:
@@ -342,16 +516,41 @@ def _write_local_users(users: set):
         logging.error(f"Write local users error: {e}")
 
 
-def save_user_id(user_id: int):
-    if not user_id:
+def save_user_permanent(user, source_tag: str = "interaction"):
+    if not user:
         return
-    uid = int(user_id)
+    uid = int(user.id) if hasattr(user, "id") else int(user)
+    if not uid:
+        return
+
     local_users = _read_local_users()
     local_users.add(uid)
     _write_local_users(local_users)
 
     if redis_enabled():
-        redis_cmd(["SADD", USERS_SET_KEY, str(uid)])
+        now_str = get_pkt_now().strftime("%Y-%m-%d %H:%M PKT")
+        cmds = [
+            ["SADD", USERS_SET_KEY, str(uid)],
+        ]
+        if source_tag == "start":
+            cmds.append(["SADD", START_USERS_SET_KEY, str(uid)])
+        elif source_tag == "join":
+            cmds.append(["SADD", JOIN_USERS_SET_KEY, str(uid)])
+
+        if hasattr(user, "first_name"):
+            meta_obj = json.dumps({
+                "name": f"{user.first_name or ''} {user.last_name or ''}".strip(),
+                "username": user.username or "",
+                "source": source_tag,
+                "last_seen": now_str,
+            })
+            cmds.append(["HSET", USERS_META_HASH_KEY, str(uid), meta_obj])
+
+        redis_pipeline(cmds)
+
+
+def save_user_id(user_id: int):
+    save_user_permanent(user_id, "interaction")
 
 
 def get_all_users() -> set:
@@ -370,15 +569,14 @@ def get_all_users() -> set:
 
 
 def get_total_users() -> int:
-    all_u = get_all_users()
     if redis_enabled():
         res = redis_cmd(["SCARD", USERS_SET_KEY])
         if res is not None:
             try:
-                return max(int(res), len(all_u))
+                return max(int(res), len(_read_local_users()))
             except Exception:
                 pass
-    return len(all_u)
+    return len(get_all_users())
 
 
 def set_trader_record(user_id: int, status: str, access_key: str = None):
@@ -526,7 +724,7 @@ def format_compounding_breakdown(base_amount: float, payout_pct: float) -> str:
 
 
 def analyze_market_setup(mode: str = "otc") -> dict:
-    pkt_now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
+    pkt_now = get_pkt_now()
     hour = pkt_now.hour
 
     if 11 <= hour <= 14 or 16 <= hour <= 23:
@@ -618,7 +816,7 @@ def build_welcome_message(user_display: str) -> str:
 
 
 # ==========================================
-# 🌟 LIVE CUSTOM EMOJI DATA LOG FUNCTION
+# 🌟 LIVE CUSTOM EMOJI DATA LOG FUNCTION (DAILY + MONTHLY + LIFETIME)
 # ==========================================
 async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT_TYPE, source_action: str):
     try:
@@ -626,9 +824,14 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
         if not user:
             return
 
-        user_id = user.id
-        save_user_id(user_id)
+        is_join = "Join Request" in source_action
+        event_type = "join" if is_join else "start"
 
+        save_user_permanent(user, event_type)
+        counts = increment_activity_counters(event_type)
+        total_saved = get_total_users()
+
+        user_id = user.id
         username = f"@{user.username}" if user.username else "No Username"
         first_name = user.first_name or "Trader"
         last_name = user.last_name or ""
@@ -640,14 +843,8 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
         elif update.effective_chat and update.effective_chat.type in ['group', 'supergroup', 'channel']:
             channel_name = update.effective_chat.title or "Unknown Channel"
 
-        if "Join Request" in source_action:
-            count_val = get_next_count(JOIN_COUNTER_KEY)
-            count_label = f'{ce(E_START_STATS, "📊")} 𝐑𝐞𝐪𝐮𝐞𝐬𝐭𝐬'
-        else:
-            count_val = get_next_count(START_COUNTER_KEY)
-            count_label = f'{ce(E_START_STATS, "📊")} 𝐒𝐭𝐚𝐫𝐭𝐬'
-
-        pkt_time = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
+        label_title = "𝐑𝐞𝐪𝐮𝐞𝐬𝐭𝐬" if is_join else "𝐒𝐭𝐚𝐫𝐭𝐬"
+        pkt_time = get_pkt_now()
         current_time = pkt_time.strftime("%d %b %Y, %I:%M %p")
 
         log_msg = (
@@ -659,7 +856,10 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             f'{ce(E_PEOPLE_GROUP, "🕵🏻‍♂️")} 𝐔𝐬𝐞𝐫𝐧𝐚𝐦𝐞: {html.escape(str(username))}\n'
             f'{ce(E_FOUR_STARS, "📛")} 𝐍𝐚𝐦𝐞: {html.escape(str(full_name))}\n'
             f'{ce(E_TARGET_RING, "📢")} 𝐂𝐡𝐚𝐧𝐧𝐞𝐥: {html.escape(str(channel_name))}\n'
-            f'{count_label}: <b>#{count_val}</b>\n'
+            f'{ce(E_START_STATS, "📊")} 𝐓𝐨𝐝𝐚𝐲 {label_title}: <b>#{counts["daily"]}</b>\n'
+            f'{ce(E_BTN_SESSION_CAL, "📅")} 𝐌𝐨𝐧𝐭𝐡𝐥𝐲 {label_title}: <b>#{counts["monthly"]}</b>\n'
+            f'{ce(E_TROPHY_CUP, "🏆")} 𝐋𝐢𝐟𝐞𝐭𝐢𝐦𝐞 {label_title}: <b>#{counts["lifetime"]}</b>\n'
+            f'{ce(E_DIAMOND, "💎")} 𝐓𝐨𝐭𝐚𝐥 𝐒𝐚𝐯𝐞𝐝 𝐔𝐬𝐞𝐫𝐬: <b>{total_saved}</b>\n'
             f'{ce(E_STOPWATCH, "🕐")} 𝐓𝐢𝐦𝐞: <b>{current_time}</b>\n'
             f'{ce(E_LIGHTNING, "📱")} 𝐒𝐨𝐮𝐫𝐜𝐞: <b>{html.escape(str(source_action))}</b>\n'
             f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n'
@@ -763,7 +963,7 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     user = req.from_user
     if user:
-        save_user_id(user.id)
+        save_user_permanent(user, "join")
     await send_data_to_log_channel(update, context, "Channel Join Request")
 
     real_user_name = html.escape(user.first_name if user and user.first_name else "Trader")
@@ -791,11 +991,11 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
     kb = InlineKeyboardMarkup([
         [btn("𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
         [
-            btn("𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CROWN, url="https://t.me/m/jY55Z4p_Yzhk"),
-            btn("𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘", "danger", E_SHIELD_BADGE, url="https://t.me/m/i7Y4TWPaMWZk"),
+            btn("𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CROWN, url="[https://t.me/m/jY55Z4p_Yzhk](https://t.me/m/jY55Z4p_Yzhk)"),
+            btn("𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘", "danger", E_SHIELD_BADGE, url="[https://t.me/m/i7Y4TWPaMWZk](https://t.me/m/i7Y4TWPaMWZk)"),
         ],
         [
-            btn("𝐕𝐈𝐏 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐂𝐄𝐒𝐒", "primary", E_DIAMOND, url="https://t.me/m/7LE78wShYTc0"),
+            btn("𝐕𝐈𝐏 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐂𝐄𝐒𝐒", "primary", E_DIAMOND, url="[https://t.me/m/7LE78wShYTc0](https://t.me/m/7LE78wShYTc0)"),
             btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
         ],
         [btn("𝐕𝐈𝐄𝐖 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK)],
@@ -817,7 +1017,7 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
 # Start Command Handler
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
-        save_user_id(update.effective_user.id)
+        save_user_permanent(update.effective_user, "start")
     context.user_data.pop("awaiting_trader_id", None)
     await send_data_to_log_channel(update, context, "Bot /start Command")
     user_display = get_user_display_name(update)
@@ -830,11 +1030,11 @@ async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
         return
-    save_user_id(user.id)
+    save_user_permanent(user, "start")
     target_url = context.args[0].strip() if context.args else WEBHOOK_URL
     allowed = json.dumps(["message", "callback_query", "chat_join_request", "channel_post", "edited_channel_post"])
     api_url = (
-        f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/setWebhook"
+        f"[https://api.telegram.org/bot](https://api.telegram.org/bot){TELEGRAM_BOT_TOKEN}/setWebhook"
         f"?url={urllib.parse.quote(target_url, safe='')}&allowed_updates={urllib.parse.quote(allowed, safe='')}"
     )
     try:
@@ -856,7 +1056,7 @@ async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # Channel Command Handler (/channel)
 async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
-        save_user_id(update.effective_user.id)
+        save_user_permanent(update.effective_user, "interaction")
     resp_text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_TARGET_RING, "📢")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋\n\n'
@@ -874,7 +1074,7 @@ async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # Signals Command Handler (/signals)
 async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
-        save_user_id(update.effective_user.id)
+        save_user_permanent(update.effective_user, "interaction")
     resp_text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_SHOOTING_STAR, "📊")} 𝐋𝐈𝐕𝐄 𝐎𝐓𝐂 & 𝐀𝐍𝐀𝐋𝐘𝐒𝐈𝐒 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐇𝐔𝐁 {ce(E_SHOOTING_STAR, "📊")}\n\n'
@@ -898,7 +1098,7 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # VIP Command Handler (/vip)
 async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
-        save_user_id(update.effective_user.id)
+        save_user_permanent(update.effective_user, "interaction")
     resp_text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_DIAMOND, "💎")} 𝐕𝐈𝐏 𝐏𝐑𝐎𝐆𝐑𝐀𝐌 & 𝐉𝐎𝐈𝐍𝐈𝐍𝐆\n\n'
@@ -920,7 +1120,7 @@ async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # Contact Owner Command Handler (/contact)
 async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
-        save_user_id(update.effective_user.id)
+        save_user_permanent(update.effective_user, "interaction")
     contact_text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
         f'{ce(E_CHAT_BUBBLE, "💬")} 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐌.𝐊 𝐎𝐖𝐍𝐄𝐑 {ce(E_CROWN, "👑")}\n\n'
@@ -938,7 +1138,7 @@ async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # Custom Compounding Command (/calc <amount> <payout>)
 async def calc_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
-        save_user_id(update.effective_user.id)
+        save_user_permanent(update.effective_user, "interaction")
 
     base_amt = 10.0
     payout = 85.0
@@ -1058,7 +1258,7 @@ async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TY
         return
 
     title = html.escape(" ".join(context.args).strip() if context.args else "Live Trading Session Starting Soon!")
-    pkt_now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
+    pkt_now = get_pkt_now()
     time_str = pkt_now.strftime("%I:%M %p PKT")
 
     alert_text = (
@@ -1084,7 +1284,7 @@ async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TY
         try:
             await context.bot.send_message(chat_id=uid, text=alert_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
             sent += 1
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.03)
         except Exception:
             failed += 1
 
@@ -1097,31 +1297,45 @@ async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TY
     )
 
 
-# Admin Stats Command
+# Admin Stats Command (/stats) - Daily, Monthly & Lifetime
 async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
         return
 
-    save_user_id(user.id)
-    total_users = get_total_users()
-    start_count = get_current_count(START_COUNTER_KEY)
-    join_count = get_current_count(JOIN_COUNTER_KEY)
-    acc = get_accuracy_summary()
+    save_user_permanent(user, "interaction")
+    st = get_full_activity_stats()
     redis_ok = redis_enabled()
-    storage_mode = "Upstash Redis (Permanent)" if redis_ok else "Temporary (/tmp) - Set Redis Env Vars!"
+    storage_mode = "Upstash Redis (Permanent - Never Resets)" if redis_ok else "Temporary (/tmp) - Set Redis Env Vars!"
     err_line = f'\n{ce(E_WARN_TRIANGLE, "⚠️")} <b>Redis Note:</b> <code>{html.escape(LAST_REDIS_ERROR)}</code>' if LAST_REDIS_ERROR else ""
 
     stats_text = (
-        f'{ce(E_SHOOTING_STAR, "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce(E_SHOOTING_STAR, "📊")}\n\n'
-        f'{ce(E_CROWN, "👥")} <b>Total Saved Users (Permanent):</b> <code>{total_users}</code>\n'
-        f'{ce(E_LIGHTNING, "🚀")} <b>Total /start Count:</b> <code>{start_count}</code>\n'
-        f'{ce(E_TARGET_RING, "📢")} <b>Total Join Requests:</b> <code>{join_count}</code>\n'
-        f'{ce(E_CHECK_GREEN, "✅")} <b>Signal Accuracy:</b> <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>\n'
+        f'{ce(E_SHOOTING_STAR, "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce(E_SHOOTING_STAR, "📊")}\n'
+        f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n\n'
+        f'{ce(E_CROWN, "👥")} <b>PERMANENT SAVED DATABASE:</b>\n'
+        f'• <b>Total Saved Users (Broadcast List):</b> <code>{st["total_users"]}</code>\n'
+        f'• <b>Unique /start Users:</b> <code>{st["start_unique_users"]}</code>\n'
+        f'• <b>Unique Join Request Users:</b> <code>{st["join_unique_users"]}</code>\n'
+        f'• <b>Alerts Active Users:</b> <code>{st["alerts_active_users"]}</code>\n\n'
+        f'{ce(E_LIGHTNING, "⚡")} <b>DAILY STATS ({st["day_str"]} PKT):</b>\n'
+        f'• <b>Today /start Count:</b> <code>{st["start_daily"]}</code>\n'
+        f'• <b>Today Join Requests:</b> <code>{st["join_daily"]}</code>\n\n'
+        f'{ce(E_BTN_SESSION_CAL, "📅")} <b>MONTHLY STATS ({st["month_str"]}):</b>\n'
+        f'• <b>Monthly /start Count:</b> <code>{st["start_monthly"]}</code>\n'
+        f'• <b>Monthly Join Requests:</b> <code>{st["join_monthly"]}</code>\n\n'
+        f'{ce(E_TROPHY_CUP, "🏆")} <b>LIFETIME STATS (ALL-TIME):</b>\n'
+        f'• <b>Lifetime /start Count:</b> <code>{st["start_lifetime"]}</code>\n'
+        f'• <b>Lifetime Join Requests:</b> <code>{st["join_lifetime"]}</code>\n'
+        f'• <b>Channel Auto-Posts Dispatched:</b> <code>{st["channel_posts_sent"]}</code>\n\n'
+        f'{ce(E_CHECK_GREEN, "✅")} <b>Signal Accuracy:</b> <b>{st["win_rate"]}% ({st["wins"]}W / {st["losses"]}L)</b>\n'
+        f'{ce(E_TARGET_RING, "📢")} <b>Broadcast Channel ID:</b> <code>{BROADCAST_CHANNEL_ID}</code>\n'
         f'{ce(E_SHIELD_BLUE, "💾")} <b>Storage Mode:</b> <b>{html.escape(storage_mode)}</b>{err_line}\n\n'
-        f'{ce(E_CHECK_GREEN, "🤖")} <b>Bot Status:</b> <b>Online & Running</b> {ce(E_FOUR_STARS, "🟢")}'
+        f'{ce(E_CHECK_GREEN, "🤖")} <b>Bot Status:</b> <b>Online & Permanent</b> {ce(E_FOUR_STARS, "🟢")}'
     )
-    await update.message.reply_text(stats_text, parse_mode="HTML")
+    kb = InlineKeyboardMarkup([
+        [btn("🔄 𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐓𝐀𝐓𝐒", "primary", E_LIGHTNING, callback_data="admin_refresh_stats")],
+    ])
+    await update.message.reply_text(stats_text, reply_markup=kb, parse_mode="HTML")
 
 
 # Admin Broadcast Command (/broadcast <message> or reply to a message with /broadcast)
@@ -1130,7 +1344,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user or user.id != ADMIN_USER_ID:
         return
 
-    save_user_id(user.id)
+    save_user_permanent(user, "interaction")
     users = list(get_all_users())
     if not users:
         await update.message.reply_text(
@@ -1169,7 +1383,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     disable_web_page_preview=True
                 )
             success += 1
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.03)
         except Exception:
             try:
                 if not reply_msg and raw_text:
@@ -1194,14 +1408,13 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-# Admin Custom Button Broadcast Command:
-# Usage: /send_btn Message text | Button 1 Text | https://link1 | Button 2 Text | https://link2
+# Admin Custom Button Broadcast Command
 async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user or user.id != ADMIN_USER_ID:
         return
 
-    save_user_id(user.id)
+    save_user_permanent(user, "interaction")
     users = list(get_all_users())
     if not users:
         await update.message.reply_text(
@@ -1216,7 +1429,7 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(parts) < 3 or not parts[0]:
         await update.message.reply_text(
             f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Usage:</b>\n'
-            f'<code>/send_btn Your message here | JOIN CHANNEL | https://t.me/... | CONTACT OWNER | https://t.me/MK_TRADER586</code>',
+            f'<code>/send_btn Your message here | JOIN CHANNEL | [https://t.me/](https://t.me/)... | CONTACT OWNER | [https://t.me/MK_TRADER586](https://t.me/MK_TRADER586)</code>',
             parse_mode="HTML"
         )
         return
@@ -1252,7 +1465,7 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 disable_web_page_preview=True
             )
             success += 1
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.03)
         except Exception:
             try:
                 await context.bot.send_message(
@@ -1275,23 +1488,55 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-# Automatic Forwarder from Broadcast Channel
+# Automatic Forwarder from Broadcast Channel to ALL Saved Users Forever
 async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
-        message = update.channel_post or update.edited_channel_post
-        if message and int(message.chat.id) == int(BROADCAST_CHANNEL_ID):
-            users = list(get_all_users())
-            for uid in users:
-                try:
-                    await context.bot.copy_message(
-                        chat_id=uid,
-                        from_chat_id=message.chat.id,
-                        message_id=message.message_id,
-                        reply_markup=message.reply_markup
-                    )
-                    await asyncio.sleep(0.01)
-                except Exception as ex:
-                    logging.error(f"Forward error to user {uid}: {ex}")
+        message = update.channel_post
+        if not message or int(message.chat.id) != int(BROADCAST_CHANNEL_ID):
+            return
+
+        post_key = f"{message.chat.id}:{message.message_id}"
+        if redis_enabled():
+            already = redis_cmd(["SADD", PROCESSED_POSTS_SET_KEY, post_key])
+            if already == 0:
+                return
+
+        users = list(get_all_users())
+        if not users:
+            return
+
+        sent = 0
+        failed = 0
+        for uid in users:
+            try:
+                await context.bot.copy_message(
+                    chat_id=uid,
+                    from_chat_id=message.chat.id,
+                    message_id=message.message_id,
+                    reply_markup=message.reply_markup
+                )
+                sent += 1
+                await asyncio.sleep(0.03)
+            except Exception as ex:
+                failed += 1
+                logging.error(f"Forward error to user {uid}: {ex}")
+
+        get_next_count(CHANNEL_POST_COUNTER_KEY)
+
+        try:
+            await context.bot.send_message(
+                chat_id=ADMIN_USER_ID,
+                text=(
+                    f'{ce(E_CHECK_GREEN, "✅")} <b>Channel Auto-Broadcast Delivered!</b>\n\n'
+                    f'{ce(E_TARGET_RING, "📢")} <b>Channel:</b> {html.escape(message.chat.title or "Broadcast Channel")}\n'
+                    f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Saved Users:</b> <code>{len(users)}</code>\n'
+                    f'{ce(E_SEND_PLANE, "📨")} <b>Delivered:</b> <code>{sent}</code>\n'
+                    f'{ce(E_WARN_TRIANGLE, "❌")} <b>Blocked/Failed:</b> <code>{failed}</code>'
+                ),
+                parse_mode="HTML"
+            )
+        except Exception:
+            pass
     except Exception as e:
         logging.error(f"Channel forward handler error: {e}")
 
@@ -1301,7 +1546,7 @@ async def verify_id_choose_handler(update: Update, context: ContextTypes.DEFAULT
     query = update.callback_query
     await query.answer()
     if query.from_user:
-        save_user_id(query.from_user.id)
+        save_user_permanent(query.from_user, "interaction")
 
     text = (
         f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
@@ -1329,7 +1574,7 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
     query = update.callback_query
     await query.answer()
     if query.from_user:
-        save_user_id(query.from_user.id)
+        save_user_permanent(query.from_user, "interaction")
 
     data = query.data or ""
     if data.endswith("_vip"):
@@ -1374,7 +1619,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     if not text_input.isdigit() or len(text_input) < 5:
         return
 
-    save_user_id(user.id)
+    save_user_permanent(user, "interaction")
     context.user_data.pop("awaiting_trader_id", None)
     access_key = context.user_data.get("selected_access_key") or get_trader_access_key(user.id)
     if access_key not in ACCESS_TARGETS:
@@ -1411,7 +1656,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
 
     admin_kb = InlineKeyboardMarkup([
         [btn("💬 𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", E_CHAT_BUBBLE, url=f"tg://user?id={user.id}")],
-        [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url="https://t.me/MK_TRADER_OFFICIAL_BOT")],
+        [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url="[https://t.me/MK_TRADER_OFFICIAL_BOT](https://t.me/MK_TRADER_OFFICIAL_BOT)")],
     ])
 
     try:
@@ -1451,7 +1696,7 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
     if not update.message or not update.message.text:
         return
     if update.effective_user:
-        save_user_id(update.effective_user.id)
+        save_user_permanent(update.effective_user, "interaction")
     text = update.message.text.strip()
     if text.isdigit() and len(text) >= 5:
         await receive_trader_id_handler(update, context)
@@ -1464,14 +1709,52 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
     query = update.callback_query
     await query.answer()
     if query.from_user:
-        save_user_id(query.from_user.id)
+        save_user_permanent(query.from_user, "interaction")
 
     chat_id = query.message.chat.id
     message_id = query.message.message_id
     data = query.data
     user_display = get_user_display_name(update)
 
-    if data == "pending_open_dashboard":
+    if data == "admin_refresh_stats":
+        if not query.from_user or query.from_user.id != ADMIN_USER_ID:
+            return
+        st = get_full_activity_stats()
+        redis_ok = redis_enabled()
+        storage_mode = "Upstash Redis (Permanent - Never Resets)" if redis_ok else "Temporary (/tmp) - Set Redis Env Vars!"
+        err_line = f'\n{ce(E_WARN_TRIANGLE, "⚠️")} <b>Redis Note:</b> <code>{html.escape(LAST_REDIS_ERROR)}</code>' if LAST_REDIS_ERROR else ""
+        stats_text = (
+            f'{ce(E_SHOOTING_STAR, "📊")} 𝐁𝐎𝐓 𝐒𝐓𝐀𝐓𝐈𝐒𝐓𝐈𝐂𝐒 & 𝐀𝐍𝐀𝐋𝐘𝐓𝐈𝐂𝐒 {ce(E_SHOOTING_STAR, "📊")}\n'
+            f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n\n'
+            f'{ce(E_CROWN, "👥")} <b>PERMANENT SAVED DATABASE:</b>\n'
+            f'• <b>Total Saved Users (Broadcast List):</b> <code>{st["total_users"]}</code>\n'
+            f'• <b>Unique /start Users:</b> <code>{st["start_unique_users"]}</code>\n'
+            f'• <b>Unique Join Request Users:</b> <code>{st["join_unique_users"]}</code>\n'
+            f'• <b>Alerts Active Users:</b> <code>{st["alerts_active_users"]}</code>\n\n'
+            f'{ce(E_LIGHTNING, "⚡")} <b>DAILY STATS ({st["day_str"]} PKT):</b>\n'
+            f'• <b>Today /start Count:</b> <code>{st["start_daily"]}</code>\n'
+            f'• <b>Today Join Requests:</b> <code>{st["join_daily"]}</code>\n\n'
+            f'{ce(E_BTN_SESSION_CAL, "📅")} <b>MONTHLY STATS ({st["month_str"]}):</b>\n'
+            f'• <b>Monthly /start Count:</b> <code>{st["start_monthly"]}</code>\n'
+            f'• <b>Monthly Join Requests:</b> <code>{st["join_monthly"]}</code>\n\n'
+            f'{ce(E_TROPHY_CUP, "🏆")} <b>LIFETIME STATS (ALL-TIME):</b>\n'
+            f'• <b>Lifetime /start Count:</b> <code>{st["start_lifetime"]}</code>\n'
+            f'• <b>Lifetime Join Requests:</b> <code>{st["join_lifetime"]}</code>\n'
+            f'• <b>Channel Auto-Posts Dispatched:</b> <code>{st["channel_posts_sent"]}</code>\n\n'
+            f'{ce(E_CHECK_GREEN, "✅")} <b>Signal Accuracy:</b> <b>{st["win_rate"]}% ({st["wins"]}W / {st["losses"]}L)</b>\n'
+            f'{ce(E_TARGET_RING, "📢")} <b>Broadcast Channel ID:</b> <code>{BROADCAST_CHANNEL_ID}</code>\n'
+            f'{ce(E_SHIELD_BLUE, "💾")} <b>Storage Mode:</b> <b>{html.escape(storage_mode)}</b>{err_line}\n\n'
+            f'{ce(E_CHECK_GREEN, "🤖")} <b>Bot Status:</b> <b>Online & Permanent</b> {ce(E_FOUR_STARS, "🟢")}'
+        )
+        kb = InlineKeyboardMarkup([
+            [btn("🔄 𝐑𝐄𝐅𝐑𝐄𝐒𝐇 𝐒𝐓𝐀𝐓𝐒", "primary", E_LIGHTNING, callback_data="admin_refresh_stats")],
+        ])
+        try:
+            await context.bot.edit_message_text(stats_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML")
+        except Exception:
+            pass
+
+    elif data == "pending_open_dashboard":
         try:
             await context.bot.delete_message(chat_id=chat_id, message_id=message_id)
         except Exception as e:
@@ -1572,7 +1855,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         except Exception:
             pass
 
-        now_pkt = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=5)
+        now_pkt = get_pkt_now()
         offsets = [5, 15, 25, 35, 45, 55, 65, 75]
         picked = random.sample(FUTURE_ASSETS_POOL, k=8)
 
