@@ -1096,25 +1096,33 @@ async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not (target_url.startswith("https://") or target_url.startswith("http://")):
         target_url = _clean_webhook_url(WEBHOOK_URL)
 
-    allowed = json.dumps(["message", "callback_query", "chat_join_request", "channel_post", "edited_channel_post"])
-    api_url = (
-        f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/setWebhook"
-        f"?url={urllib.parse.quote(target_url, safe='')}&allowed_updates={urllib.parse.quote(allowed, safe='')}"
+    allowed_updates = ["message", "callback_query", "chat_join_request", "channel_post", "edited_channel_post"]
+
+    last_err = None
+    for attempt in range(1, 4):
+        try:
+            ok = await context.bot.set_webhook(
+                url=target_url,
+                allowed_updates=allowed_updates,
+                read_timeout=15,
+                write_timeout=15,
+                connect_timeout=15,
+            )
+            await update.message.reply_text(
+                f'{ce(E_CHECK_GREEN, "✅")} <b>Webhook Updated!</b> (Attempt {attempt})\n'
+                f'<b>URL:</b> <code>{html.escape(target_url)}</code>\n'
+                f'<b>Result:</b> <code>{html.escape(str(ok))}</code>',
+                parse_mode="HTML"
+            )
+            return
+        except Exception as e:
+            last_err = e
+            await asyncio.sleep(0.5)
+
+    await update.message.reply_text(
+        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Webhook Error:</b> <code>{html.escape(str(last_err))}</code>',
+        parse_mode="HTML"
     )
-    try:
-        with urllib.request.urlopen(api_url, timeout=10) as resp:
-            res_text = resp.read().decode("utf-8")
-        await update.message.reply_text(
-            f'{ce(E_CHECK_GREEN, "✅")} <b>Webhook Updated!</b>\n'
-            f'<b>URL:</b> <code>{html.escape(target_url)}</code>\n'
-            f'<b>Response:</b> <code>{html.escape(res_text)}</code>',
-            parse_mode="HTML"
-        )
-    except Exception as e:
-        await update.message.reply_text(
-            f'{ce(E_WARN_TRIANGLE, "❌")} <b>Webhook Error:</b> <code>{html.escape(str(e))}</code>',
-            parse_mode="HTML"
-        )
 
 
 async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2399,4 +2407,5 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-type', 'text/plain')
         self.end_headers()
+
         self.wfile.write(f"{BOT_NAME} Data Log Bot is active on Vercel!".encode('utf-8'))
