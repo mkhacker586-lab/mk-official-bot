@@ -887,7 +887,7 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
         pkt_time = get_pkt_now()
         current_time = pkt_time.strftime("%d %b %Y, %I:%M %p")
 
-        log_msg = (
+                log_msg = (
             f'{ce(E_FOUR_STARS, "⭐")} 𝐍𝐄𝐖 𝐔𝐒𝐄𝐑 𝐃𝐀𝐓𝐀 𝐂𝐀𝐏𝐓𝐔𝐑𝐄𝐃 {ce(E_FOUR_STARS, "⭐")}\n'
             f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n'
             f'{ce(E_BOT_ICON, "🤖")} 𝐁𝐨𝐭 𝐍𝐚𝐦𝐞: {html.escape(str(BOT_NAME))}\n'
@@ -903,8 +903,13 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             f'{ce(E_STOPWATCH, "🕐")} 𝐓𝐢𝐦𝐞: <b>{current_time}</b>\n'
             f'{ce(E_LIGHTNING, "📱")} 𝐒𝐨𝐮𝐫𝐜𝐞: <b>{html.escape(str(source_action))}</b>\n'
             f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n'
-            f'{ce(E_FIRE, "🔥")} 𝐁𝐨𝐭: {html.escape(str(BOT_USERNAME))} {ce(E_HEART_RED, "❤️")}'
+            f'{ce(E_DIAMOND, "💎")} 𝐁𝐨𝐭: {html.escape(str(BOT_USERNAME))} {ce(E_HEART_RED, "❤️")}'
         )
+
+        log_kb = InlineKeyboardMarkup([
+            [btn("💬 𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", E_CHAT_BUBBLE, url=f"tg://user?id={user_id}")],
+            [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url="https://t.me/MK_TRADER_OFFICIAL_BOT")],
+        ])
 
         try:
             photos = await context.bot.get_user_profile_photos(user_id=user_id, limit=1)
@@ -914,12 +919,14 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
                     chat_id=LOG_CHANNEL_ID,
                     photo=file_id,
                     caption=log_msg,
+                    reply_markup=log_kb,
                     parse_mode="HTML"
                 )
             else:
                 await context.bot.send_message(
                     chat_id=LOG_CHANNEL_ID,
                     text=log_msg + '\n\n⚠️ 𝐔𝐒𝐄𝐑 𝐇𝐀𝐒 𝐍𝐎 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 𝐏𝐇𝐎𝐓𝐎 ☠️',
+                    reply_markup=log_kb,
                     parse_mode="HTML"
                 )
         except Exception as inner_e:
@@ -927,8 +934,10 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             await context.bot.send_message(
                 chat_id=LOG_CHANNEL_ID,
                 text=log_msg,
+                reply_markup=log_kb,
                 parse_mode="HTML"
             )
+
     except Exception as e:
         logging.error(f"Log error: {e}")
 
