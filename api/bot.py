@@ -887,7 +887,7 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
         pkt_time = get_pkt_now()
         current_time = pkt_time.strftime("%d %b %Y, %I:%M %p")
 
-                log_msg = (
+        log_msg = (
             f'{ce(E_FOUR_STARS, "⭐")} 𝐍𝐄𝐖 𝐔𝐒𝐄𝐑 𝐃𝐀𝐓𝐀 𝐂𝐀𝐏𝐓𝐔𝐑𝐄𝐃 {ce(E_FOUR_STARS, "⭐")}\n'
             f'━━━━━━•❅•°•❈•°•❅•━━━━━━\n'
             f'{ce(E_BOT_ICON, "🤖")} 𝐁𝐨𝐭 𝐍𝐚𝐦𝐞: {html.escape(str(BOT_NAME))}\n'
