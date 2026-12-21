@@ -1060,18 +1060,28 @@ async def deliver_to_users(
                             parse_mode="HTML",
                             disable_web_page_preview=True,
                         )
-                    except Exception:
-                        raw_plain = (
-                            plain_text
-                            if (plain_text not in (None, ""))
-                            else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or ""))
-                        )
-                        await context.bot.send_message(
-                            chat_id=uid,
-                            text=raw_plain,
-                            reply_markup=reply_markup,
-                            disable_web_page_preview=True,
-                        )
+                    except Exception as e_html:
+                        logging.error(f"HTML broadcast failed for {uid}: {e_html}")
+                        try:
+                            await context.bot.copy_message(
+                                chat_id=uid,
+                                from_chat_id=from_chat_id,
+                                message_id=message_id,
+                                reply_markup=reply_markup,
+                            )
+                        except Exception as e_copy:
+                            logging.error(f"Copy broadcast failed for {uid}: {e_copy}")
+                            raw_plain = (
+                                plain_text
+                                if (plain_text not in (None, ""))
+                                else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or ""))
+                            )
+                            await context.bot.send_message(
+                                chat_id=uid,
+                                text=raw_plain,
+                                reply_markup=reply_markup,
+                                disable_web_page_preview=True,
+                            )
                 else:
                     await context.bot.copy_message(
                         chat_id=uid,
@@ -1961,7 +1971,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 context,
                 from_chat_id=chat_id,
                 message_id=message.message_id,
-                fallback_text=text_or_caption if (not photo_id and not is_sticker and text_or_caption != "") else (text_or_caption if photo_id else None),
+                fallback_text=text_or_caption if not is_sticker else None,
                 reply_markup=None,
                 photo_file_id=photo_id,
                 sticker_file_id=message.sticker.file_id if is_sticker else None,
