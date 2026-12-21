@@ -63,6 +63,17 @@ def to_bold_serif(text: str) -> str:
     return "".join(mapping.get(ch, ch) for ch in str(text))
 
 
+def _strip_normal_emojis(text: str) -> str:
+    if not text:
+        return ""
+    cleaned = re.sub(
+        r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]",
+        "",
+        str(text),
+    )
+    return re.sub(r"\s{2,}", " ", cleaned).strip()
+
+
 # ==========================================
 # ⚙ ADMIN & BOT SETTINGS:
 # ==========================================
@@ -341,27 +352,29 @@ def btn(text: str, style: str = "primary", emoji_id: str = None, url: str = None
 def _normalize_color_style(color_raw: str) -> tuple[str, str, str]:
     c = (color_raw or "").strip().lower()
     if c in ("red", "danger", "crimson"):
-        return "danger", E_CROWN, "👑"
+        return "danger", E_CROWN, ""
     if c in ("green", "success", "emerald"):
-        return "success", E_DIAMOND, "💎"
-    return "primary", E_ROCKET_BLAST, "🚀"
+        return "success", E_DIAMOND, ""
+    return "primary", E_ROCKET_BLAST, ""
 
 
 def _emoji_for_button_label(label: str, fallback_emoji: str, fallback_text: str) -> tuple[str, str]:
     low = (label or "").lower()
     if "contact" in low or "owner" in low or "dm" in low:
-        return E_CROWN, "👑"
+        return E_CROWN, ""
     if "start" in low or "bot" in low:
-        return E_ROCKET_BLAST, "🚀"
+        return E_ROCKET_BLAST, ""
     if "channel" in low or "join" in low or "vip" in low:
-        return E_DIAMOND, "💎"
-    return fallback_emoji, fallback_text
+        return E_DIAMOND, ""
+    return fallback_emoji, ""
 
 
 def build_fixed_broadcast_2_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
-        [btn("👑 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
-        [btn("🚀 𝐒𝐓𝐀𝐑𝐓 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_ROCKET_BLAST, url=BOT_START_URL)],
+        [
+            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            btn("𝐒𝐓𝐀𝐑𝐓 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_ROCKET_BLAST, url=BOT_START_URL),
+        ]
     ])
 
 
@@ -375,7 +388,7 @@ def parse_custom_buttons_input(raw_text: str) -> list[dict]:
         parts = [p.strip() for p in line.split("|")]
         if len(parts) < 2:
             continue
-        raw_label = re.sub(r"^[💎👑🚀⚡🔥✨]+\s*", "", parts[0]).strip()
+        raw_label = _strip_normal_emojis(parts[0]).strip()
         label = to_bold_serif(raw_label)
         url = _clean_webhook_url(parts[1])
         color = parts[2] if len(parts) >= 3 else "blue"
@@ -384,13 +397,13 @@ def parse_custom_buttons_input(raw_text: str) -> list[dict]:
         ):
             continue
         style, emoji_id, fallback = _normalize_color_style(color)
-        emoji_id, fallback = _emoji_for_button_label(raw_label, emoji_id, fallback)
+        emoji_id, _ = _emoji_for_button_label(raw_label, emoji_id, fallback)
         buttons.append({
-            "label": f"{fallback} {label}",
+            "label": label,
             "url": url,
             "style": style,
             "emoji_id": emoji_id,
-            "fallback": fallback,
+            "fallback": "",
         })
         if len(buttons) == 3:
             break
@@ -400,24 +413,28 @@ def parse_custom_buttons_input(raw_text: str) -> list[dict]:
 def build_markup_from_buttons_spec(buttons_spec: list[dict]) -> InlineKeyboardMarkup | None:
     if not buttons_spec:
         return None
-    rows = []
-    for spec in buttons_spec[:3]:
-        rows.append([
-            btn(
-                spec["label"],
-                spec.get("style", "primary"),
-                spec.get("emoji_id", E_DIAMOND),
-                url=spec["url"],
-            )
-        ])
-    return InlineKeyboardMarkup(rows)
+    items = [
+        btn(
+            _strip_normal_emojis(spec["label"]),
+            spec.get("style", "primary"),
+            spec.get("emoji_id", E_DIAMOND),
+            url=spec["url"],
+        )
+        for spec in buttons_spec[:3]
+    ]
+    if len(items) == 2:
+        return InlineKeyboardMarkup([items])
+    if len(items) == 3:
+        return InlineKeyboardMarkup([items[:2], [items[2]]])
+    return InlineKeyboardMarkup([[items[0]]])
 
 
 def build_broadcast_report_text(channel_title: str, res: dict) -> str:
     failed_total = int(res.get("failed", 0)) + int(res.get("newly_blocked", 0))
+    clean_title = _strip_normal_emojis(channel_title) or channel_title
     return (
         f'{ce(E_CHECK_GREEN, "✅")} <b>Channel Auto-Broadcast Delivered!</b>\n\n'
-        f'{ce(E_TARGET_RING, "📢")} <b>Channel:</b> <b>{html.escape(channel_title)}</b>\n'
+        f'{ce(E_TARGET_RING, "📢")} <b>Channel:</b> {html.escape(clean_title)}\n'
         f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Saved Users:</b> <code>{res["total_saved"]}</code>\n'
         f'{ce(E_SEND_PLANE, "📨")} <b>Delivered:</b> <code>{res["delivered"]}</code>\n'
         f'{ce(E_WARN_TRIANGLE, "❌")} <b>Blocked/Failed:</b> <code>{failed_total}</code>'
@@ -1004,6 +1021,7 @@ async def deliver_to_users(
     reply_markup: InlineKeyboardMarkup = None,
     photo_file_id: str = None,
     sticker_file_id: str = None,
+    plain_text: str = None,
 ) -> dict:
     all_users = get_all_users()
     blocked_users = get_blocked_users()
@@ -1018,36 +1036,42 @@ async def deliver_to_users(
         for attempt in range(2):
             try:
                 if photo_file_id:
+                    caption_val = fallback_text if (fallback_text not in (None, "")) else plain_text
                     await context.bot.send_photo(
                         chat_id=uid,
                         photo=photo_file_id,
-                        caption=fallback_text or None,
+                        caption=caption_val or None,
                         reply_markup=reply_markup,
-                        parse_mode="HTML" if fallback_text else None,
+                        parse_mode="HTML" if caption_val else None,
                     )
-                elif fallback_text is not None and fallback_text != "":
-                    try:
-                        await context.bot.send_message(
-                            chat_id=uid,
-                            text=fallback_text,
-                            reply_markup=reply_markup,
-                            parse_mode="HTML",
-                            disable_web_page_preview=True,
-                        )
-                    except Exception:
-                        plain_txt = re.sub(r"<[^>]+>", "", fallback_text)
-                        await context.bot.send_message(
-                            chat_id=uid,
-                            text=html.unescape(plain_txt),
-                            reply_markup=reply_markup,
-                            disable_web_page_preview=True,
-                        )
                 elif sticker_file_id:
                     await context.bot.copy_message(
                         chat_id=uid,
                         from_chat_id=from_chat_id,
                         message_id=message_id,
                     )
+                elif (fallback_text not in (None, "")) or (plain_text not in (None, "")):
+                    txt = fallback_text if (fallback_text not in (None, "")) else plain_text
+                    try:
+                        await context.bot.send_message(
+                            chat_id=uid,
+                            text=txt,
+                            reply_markup=reply_markup,
+                            parse_mode="HTML",
+                            disable_web_page_preview=True,
+                        )
+                    except Exception:
+                        raw_plain = (
+                            plain_text
+                            if (plain_text not in (None, ""))
+                            else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or ""))
+                        )
+                        await context.bot.send_message(
+                            chat_id=uid,
+                            text=raw_plain,
+                            reply_markup=reply_markup,
+                            disable_web_page_preview=True,
+                        )
                 else:
                     await context.bot.copy_message(
                         chat_id=uid,
@@ -1929,6 +1953,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
         photo_id = message.photo[-1].file_id if message.photo else None
         is_sticker = bool(message.sticker)
         text_or_caption = message.caption_html or message.text_html or message.caption or message.text or ""
+        plain_raw = message.caption or message.text or ""
 
         # Broadcast 1: Plain / No Buttons
         if chat_id == int(BROADCAST_CHANNEL_PLAIN_ID):
@@ -1940,6 +1965,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 reply_markup=None,
                 photo_file_id=photo_id,
                 sticker_file_id=message.sticker.file_id if is_sticker else None,
+                plain_text=plain_raw if not is_sticker else None,
             )
             get_next_count(CHANNEL_POST_COUNTER_KEY)
             try:
@@ -1962,6 +1988,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 reply_markup=None if is_sticker else build_fixed_broadcast_2_keyboard(),
                 photo_file_id=photo_id,
                 sticker_file_id=message.sticker.file_id if is_sticker else None,
+                plain_text=plain_raw if not is_sticker else None,
             )
             get_next_count(CHANNEL_POST_COUNTER_KEY)
             try:
@@ -1985,19 +2012,20 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 "is_sticker": is_sticker,
                 "sticker_file_id": message.sticker.file_id if is_sticker else None,
                 "text_or_caption": text_or_caption,
+                "plain_text": plain_raw,
                 "buttons": [],
             }
             save_pending_draft(draft_id, draft_data)
             prompt_text = (
                 f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
                 f'{ce(E_BELL_GOLD, "🔔")} <b>Broadcast 3 Pending Draft</b> (<code>{draft_id}</code>)\n'
-                f'{ce(E_TARGET_RING, "📢")} <b>Channel:</b> <b>{html.escape(channel_title)}</b>\n\n'
-                f'{ce(E_FOUR_STARS, "✨")} <b>Post hold par hai. 2 ya 3 buttons ka reply bhejein (3 lines mein sabse clean dikhte hain):</b>\n\n'
-                f'<code>Btn1: 💎 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 | {CHANNEL_LINK} | green\n'
-                f'Btn2: 👑 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 | {ADMIN_USERNAME} | red\n'
-                f'Btn3: 🚀 𝐒𝐓𝐀𝐑𝐓 𝐓𝐇𝐄 𝐁𝐎𝐓 | {BOT_START_URL} | blue</code>'
+                f'{ce(E_TARGET_RING, "📢")} <b>Channel:</b> {html.escape(channel_title)}\n\n'
+                f'{ce(E_FOUR_STARS, "✨")} <b>Post hold par hai. 2 ya 3 buttons ka reply bhejein:</b>\n\n'
+                f'<code>Btn1: 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 | {CHANNEL_LINK} | green\n'
+                f'Btn2: 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 | {ADMIN_USERNAME} | red\n'
+                f'Btn3: 𝐒𝐓𝐀𝐑𝐓 𝐓𝐇𝐄 𝐁𝐎𝐓 | {BOT_START_URL} | blue</code>'
             )
-            kb = InlineKeyboardMarkup([[btn("❌ 𝐂𝐀𝐍𝐂𝐄𝐋 𝐃𝐑𝐀𝐅𝐓", "danger", E_BTN_DEL_CROSS, callback_data=f"bcast3_cancel:{draft_id}")]])
+            kb = InlineKeyboardMarkup([[btn("𝐂𝐀𝐍𝐂𝐄𝐋 𝐃𝐑𝐀𝐅𝐓", "danger", E_BTN_DEL_CROSS, callback_data=f"bcast3_cancel:{draft_id}")]])
             try:
                 await context.bot.send_message(chat_id=ADMIN_USER_ID, text=prompt_text, reply_markup=kb, parse_mode="HTML")
             except Exception:
@@ -2170,7 +2198,7 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
             parsed = parse_custom_buttons_input(text)
             if len(parsed) < 2:
                 await update.message.reply_text(
-                    f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Kam se kam 2 buttons dein:</b>\n<code>Btn1: 💎 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 | {CHANNEL_LINK} | green\nBtn2: 👑 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 | {ADMIN_USERNAME} | red</code>',
+                    f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Kam se kam 2 buttons dein:</b>\n<code>Btn1: 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 | {CHANNEL_LINK} | green\nBtn2: 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 | {ADMIN_USERNAME} | red</code>',
                     parse_mode="HTML"
                 )
                 return
@@ -2179,8 +2207,8 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
             preview_kb = build_markup_from_buttons_spec(parsed)
             summary = "\n".join(f'• <b>{b["label"]}</b> ({b["style"]}) ➔ {html.escape(b["url"])}' for b in parsed)
             ctrl_kb = InlineKeyboardMarkup([
-                [btn("✅ 𝐂𝐎𝐍𝐅𝐈𝐑𝐌 & 𝐒𝐄𝐍𝐃", "success", E_CHECK_GREEN, callback_data=f"bcast3_send:{draft_id}")],
-                [btn("❌ 𝐂𝐀𝐍𝐂𝐄𝐋", "danger", E_BTN_DEL_CROSS, callback_data=f"bcast3_cancel:{draft_id}")],
+                [btn("𝐂𝐎𝐍𝐅𝐈𝐑𝐌 & 𝐒𝐄𝐍𝐃", "success", E_CHECK_GREEN, callback_data=f"bcast3_send:{draft_id}")],
+                [btn("𝐂𝐀𝐍𝐂𝐄𝐋", "danger", E_BTN_DEL_CROSS, callback_data=f"bcast3_cancel:{draft_id}")],
             ])
             await update.message.reply_text(
                 f'{ce(E_FOUR_STARS, "✨")} <b>Preview Ready ({len(parsed)} Buttons):</b>\n{summary}',
@@ -2223,6 +2251,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             reply_markup=None if draft.get("is_sticker") else kb,
             photo_file_id=draft.get("photo_file_id"),
             sticker_file_id=draft.get("sticker_file_id") if draft.get("is_sticker") else None,
+            plain_text=draft.get("plain_text") if not draft.get("is_sticker") else None,
         )
         get_next_count(CHANNEL_POST_COUNTER_KEY)
         delete_pending_draft(draft_id)
