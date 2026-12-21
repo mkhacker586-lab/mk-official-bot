@@ -341,12 +341,13 @@ def ce(emoji_id: str, fallback: str) -> str:
 
 
 def btn(text: str, style: str = "primary", emoji_id: str = None, url: str = None, callback_data: str = None) -> InlineKeyboardButton:
+    clean_text = _strip_normal_emojis(text) or text
     kwargs = {"style": style}
     if emoji_id:
         kwargs["icon_custom_emoji_id"] = str(emoji_id)
     if url:
-        return InlineKeyboardButton(text, url=url, api_kwargs=kwargs)
-    return InlineKeyboardButton(text, callback_data=callback_data, api_kwargs=kwargs)
+        return InlineKeyboardButton(clean_text, url=url, api_kwargs=kwargs)
+    return InlineKeyboardButton(clean_text, callback_data=callback_data, api_kwargs=kwargs)
 
 
 def _normalize_color_style(color_raw: str) -> tuple[str, str, str]:
@@ -372,8 +373,8 @@ def _emoji_for_button_label(label: str, fallback_emoji: str, fallback_text: str)
 def build_fixed_broadcast_2_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [
-            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
-            btn("𝐒𝐓𝐀𝐑𝐓 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_ROCKET_BLAST, url=BOT_START_URL),
+            btn("𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            btn("𝐒𝐓𝐀𝐑𝐓 𝐁𝐎𝐓", "success", E_ROCKET_BLAST, url=BOT_START_URL),
         ]
     ])
 
@@ -433,11 +434,11 @@ def build_broadcast_report_text(channel_title: str, res: dict) -> str:
     failed_total = int(res.get("failed", 0)) + int(res.get("newly_blocked", 0))
     clean_title = _strip_normal_emojis(channel_title) or channel_title
     return (
-        f'{ce(E_CHECK_GREEN, "✅")} <b>Channel Auto-Broadcast Delivered!</b>\n\n'
-        f'{ce(E_TARGET_RING, "📢")} <b>Channel:</b> {html.escape(clean_title)}\n'
-        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Saved Users:</b> <code>{res["total_saved"]}</code>\n'
-        f'{ce(E_SEND_PLANE, "📨")} <b>Delivered:</b> <code>{res["delivered"]}</code>\n'
-        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Blocked/Failed:</b> <code>{failed_total}</code>'
+        f'{ce(E_CHECK_GREEN, "✅")} Channel Auto-Broadcast Delivered!\n\n'
+        f'{ce(E_TARGET_RING, "📢")} Channel: {html.escape(clean_title)}\n'
+        f'{ce(E_PEOPLE_GROUP, "👥")} Total Saved Users: <code>{res["total_saved"]}</code>\n'
+        f'{ce(E_SEND_PLANE, "📨")} Delivered: <code>{res["delivered"]}</code>\n'
+        f'{ce(E_WARN_TRIANGLE, "❌")} Blocked/Failed: <code>{failed_total}</code>'
     )
 
 
@@ -1306,8 +1307,8 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
         )
 
         log_kb = InlineKeyboardMarkup([
-            [btn("💬 𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", E_CHAT_BUBBLE, url=f"tg://user?id={user_id}")],
-            [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url=f"https://t.me/{BOT_USERNAME.lstrip('@')}")],
+            [btn("𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", E_CHAT_BUBBLE, url=f"tg://user?id={user_id}")],
+            [btn("𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url=f"https://t.me/{BOT_USERNAME.lstrip('@')}")],
         ])
 
         try:
@@ -1978,7 +1979,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 pass
             return
 
-        # Broadcast 2: Fixed Buttons (CONTACT OWNER + START THE BOT)
+        # Broadcast 2: Fixed Buttons (OWNER + START BOT)
         if chat_id == int(BROADCAST_CHANNEL_FIXED_ID):
             res = await deliver_to_users(
                 context,
@@ -2146,8 +2147,8 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     )
 
     admin_kb = InlineKeyboardMarkup([
-        [btn("💬 𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", E_CHAT_BUBBLE, url=f"tg://user?id={user.id}")],
-        [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url=f"https://t.me/{BOT_USERNAME.lstrip('@')}")],
+        [btn("𝐂𝐇𝐀𝐓 𝐖𝐈𝐓𝐇 𝐔𝐒𝐄𝐑", "primary", E_CHAT_BUBBLE, url=f"tg://user?id={user.id}")],
+        [btn("𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url=f"https://t.me/{BOT_USERNAME.lstrip('@')}")],
     ])
 
     try:
