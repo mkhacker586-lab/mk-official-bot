@@ -82,6 +82,7 @@ BRAND_NAME = "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑"
 BOT_NAME = "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓"
 BOT_USERNAME = "@MK_TRADER_OFFICIAL_BOT"
 BOT_START_URL = f"https://t.me/{BOT_USERNAME.lstrip('@')}?start=start"
+BOT_1_START = "https://t.me/MK_TRADER_OFFICIAL_BOT?start=join_sync"
 BOT_KEY_PREFIX = os.environ.get("BOT_KEY_PREFIX", "mk_official_bot").strip()
 SHARED_KEY_PREFIX = os.environ.get("SHARED_KEY_PREFIX", "mk_shared_all_bots").strip()
 WEBHOOK_URL = _clean_webhook_url(os.environ.get("WEBHOOK_URL", "https://mk-official-bot.vercel.app/api/bot"))
@@ -218,6 +219,7 @@ PROCESSED_POSTS_SET_KEY = f"{BOT_KEY_PREFIX}:processed_channel_posts"
 PENDING_BCAST_HASH_KEY = f"{BOT_KEY_PREFIX}:pending_broadcasts"
 ADMIN_ACTIVE_DRAFT_KEY = f"{BOT_KEY_PREFIX}:admin_active_draft"
 USER_SIG_USAGE_HASH_KEY = f"{BOT_KEY_PREFIX}:user_signal_usage"
+PENDING_JOIN_MSG_HASH_KEY = f"{BOT_KEY_PREFIX}:pending_join_msgs"
 
 # Fallback /tmp paths
 JOIN_COUNTER_FILE = f"/tmp/join_counter_{BOT_KEY_PREFIX}.txt"
@@ -231,6 +233,7 @@ VERIFIED_USERS_FILE = f"/tmp/verified_traders_{BOT_KEY_PREFIX}.json"
 PERIOD_COUNTS_FILE = f"/tmp/period_counts_{BOT_KEY_PREFIX}.json"
 PENDING_BCAST_FILE = f"/tmp/pending_bcast_{BOT_KEY_PREFIX}.json"
 USER_SIG_USAGE_FILE = f"/tmp/user_sig_usage_{BOT_KEY_PREFIX}.json"
+PENDING_JOIN_MSG_FILE = f"/tmp/pending_join_msgs_{BOT_KEY_PREFIX}.json"
 
 OTC_ASSETS = [
     "USD/PHP (OTC)",
@@ -348,6 +351,24 @@ def btn(text: str, style: str = "primary", emoji_id: str = None, url: str = None
     if url:
         return InlineKeyboardButton(text, url=url, api_kwargs=kwargs)
     return InlineKeyboardButton(text, callback_data=callback_data, api_kwargs=kwargs)
+
+
+def cbtn(text: str, style: str, emoji_id: str, url: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        text,
+        url=url,
+        api_kwargs={"style": style, "icon_custom_emoji_id": str(emoji_id)},
+    )
+
+
+pending_kb = InlineKeyboardMarkup([
+    [cbtn(
+        "𝐋𝐀𝐔𝐍𝐂𝐇 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓",
+        "primary",
+        E_BTN_AI_ROCKET,
+        BOT_1_START
+    )],
+])
 
 
 def _normalize_color_style(color_raw: str) -> tuple[str, str, str]:
@@ -476,6 +497,46 @@ def _read_local_set(file_path: str) -> set:
 
 def _write_local_set(file_path: str, s: set):
     _write_local_json(file_path, sorted(int(x) for x in s))
+
+
+def save_pending_join_message_id(user_id: int, message_id: int):
+    uid_str = str(int(user_id))
+    mid_str = str(int(message_id))
+    if redis_enabled():
+        redis_cmd(["HSET", PENDING_JOIN_MSG_HASH_KEY, uid_str, mid_str])
+    data = _read_local_json(PENDING_JOIN_MSG_FILE, {})
+    data[uid_str] = int(message_id)
+    _write_local_json(PENDING_JOIN_MSG_FILE, data)
+
+
+def get_pending_join_message_id(user_id: int) -> int | None:
+    uid_str = str(int(user_id))
+    if redis_enabled():
+        res = redis_cmd(["HGET", PENDING_JOIN_MSG_HASH_KEY, uid_str])
+        if res is not None and str(res).strip().isdigit():
+            return int(str(res).strip())
+    data = _read_local_json(PENDING_JOIN_MSG_FILE, {})
+    val = data.get(uid_str)
+    return int(val) if val is not None else None
+
+
+def clear_pending_join_message_id(user_id: int):
+    uid_str = str(int(user_id))
+    if redis_enabled():
+        redis_cmd(["HDEL", PENDING_JOIN_MSG_HASH_KEY, uid_str])
+    data = _read_local_json(PENDING_JOIN_MSG_FILE, {})
+    data.pop(uid_str, None)
+    _write_local_json(PENDING_JOIN_MSG_FILE, data)
+
+
+async def clear_pending_join_message(context: ContextTypes.DEFAULT_TYPE, user_id: int, fallback_message_id: int = None):
+    msg_id = get_pending_join_message_id(user_id) or fallback_message_id
+    if msg_id:
+        try:
+            await context.bot.delete_message(chat_id=user_id, message_id=int(msg_id))
+        except Exception as e:
+            logging.error(f"Delete pending join message error ({user_id}/{msg_id}): {e}")
+    clear_pending_join_message_id(user_id)
 
 
 def _key_to_redis_and_file(key_or_file: str):
@@ -1095,7 +1156,6 @@ async def deliver_to_users(
                                 reply_markup=reply_markup,
                             )
                 else:
-                    # Akela emoji / non-text channel post (e.g., custom emoji message without plain text)
                     await context.bot.copy_message(
                         chat_id=uid,
                         from_chat_id=from_chat_id,
@@ -1354,6 +1414,7 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
             [btn("🤖 𝐎𝐏𝐄𝐍 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_BOT_ICON, url=f"https://t.me/{BOT_USERNAME.lstrip('@')}")],
         ])
 
+        sent_to_log = False
         try:
             photos = await context.bot.get_user_profile_photos(user_id=user_id, limit=1)
             if photos.total_count > 0:
@@ -1365,6 +1426,7 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
                     reply_markup=log_kb,
                     parse_mode="HTML"
                 )
+                sent_to_log = True
             else:
                 await context.bot.send_message(
                     chat_id=LOG_CHANNEL_ID,
@@ -1372,14 +1434,29 @@ async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT
                     reply_markup=log_kb,
                     parse_mode="HTML"
                 )
+                sent_to_log = True
         except Exception as inner_e:
-            logging.error(f"Photo sending error: {inner_e}")
-            await context.bot.send_message(
-                chat_id=LOG_CHANNEL_ID,
-                text=log_msg,
-                reply_markup=log_kb,
-                parse_mode="HTML"
-            )
+            logging.error(f"Photo/log sending error ({LOG_CHANNEL_ID}): {inner_e}")
+            try:
+                await context.bot.send_message(
+                    chat_id=LOG_CHANNEL_ID,
+                    text=log_msg,
+                    reply_markup=log_kb,
+                    parse_mode="HTML"
+                )
+                sent_to_log = True
+            except Exception as text_e:
+                logging.error(f"LOG_CHANNEL_ID message error ({LOG_CHANNEL_ID}): {text_e}")
+
+        if not sent_to_log and is_join:
+            try:
+                await context.bot.send_message(
+                    chat_id=ADMIN_USER_ID,
+                    text=f'⚠️ <b>Log Channel Post Failed</b> (<code>{LOG_CHANNEL_ID}</code>) for join request user <code>{user_id}</code>.',
+                    parse_mode="HTML"
+                )
+            except Exception:
+                pass
     except Exception as e:
         logging.error(f"Log error: {e}")
 
@@ -1444,15 +1521,14 @@ def main_menu_keyboard():
 
 async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE):
     req = update.chat_join_request
-    if not req:
+    if not req or not req.from_user:
         return
 
     user = req.from_user
-    if user:
-        save_user_permanent(user, "join")
+    save_user_permanent(user, "join")
     await send_data_to_log_channel(update, context, "Channel Join Request")
 
-    real_user_name = html.escape(user.first_name if user and user.first_name else "Trader")
+    real_user_name = html.escape(user.first_name or "Trader")
 
     pending_msg = (
         f'{ce(E_CROWN, "👑")} {ce(E_FOUR_STARS, "✨")} 𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐓𝐎 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓 {ce(E_FOUR_STARS, "✨")} {ce(E_CROWN, "👑")}\n\n'
@@ -1475,6 +1551,7 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
     )
 
     kb = InlineKeyboardMarkup([
+        [cbtn("𝐋𝐀𝐔𝐍𝐂𝐇 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓", "primary", E_BTN_AI_ROCKET, BOT_1_START)],
         [btn("𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
         [
             btn("𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CROWN, url="https://t.me/m/jY55Z4p_Yzhk"),
@@ -1485,28 +1562,37 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
             btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
         ],
         [btn("𝐕𝐈𝐄𝐖 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK)],
-        [btn("𝐎𝐏𝐄𝐍 𝐁𝐎𝐓 𝐃𝐀𝐒𝐇𝐁𝐎𝐀𝐑𝐃", "success", E_FOUR_STARS, callback_data="pending_open_dashboard")],
+        [btn("𝐃𝐈𝐒𝐌𝐈𝐒𝐒 𝐍𝐎𝐓𝐈𝐂𝐄", "danger", E_BTN_DEL_CROSS, callback_data="dismiss_join_notice")],
     ])
 
     try:
-        await context.bot.send_message(
+        sent = await context.bot.send_message(
             chat_id=user.id,
             text=pending_msg,
             reply_markup=kb,
             parse_mode="HTML",
             disable_web_page_preview=True
         )
+        save_pending_join_message_id(user.id, sent.message_id)
     except Forbidden:
         mark_user_blocked(user.id)
+        logging.warning(f"Join request DM blocked by user {user.id}")
     except Exception as e:
-        logging.error(f"Join request message error: {e}")
+        logging.error(f"Join request message error for {user.id}: {e}")
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_permanent(update.effective_user, "start")
     context.user_data.pop("awaiting_trader_id", None)
-    await send_data_to_log_channel(update, context, "Bot /start Command")
+
+    is_join_sync = bool(context.args and context.args[0].strip().lower() == "join_sync")
+    source_label = "Join Request Launch Sync" if is_join_sync else "Bot /start Command"
+
+    if update.effective_user:
+        await clear_pending_join_message(context, update.effective_user.id)
+
+    await send_data_to_log_channel(update, context, source_label)
     user_display = get_user_display_name(update)
     welcome_text = build_welcome_message(user_display)
     await update.message.reply_text(welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
@@ -2264,6 +2350,16 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
     data = query.data
     user_display = get_user_display_name(update)
 
+    if data == "dismiss_join_notice":
+        if user:
+            await clear_pending_join_message(context, user.id, fallback_message_id=message_id)
+        else:
+            try:
+                await context.bot.delete_message(chat_id=chat_id, message_id=message_id)
+            except Exception:
+                pass
+        return
+
     if data and data.startswith("bcast3_send:"):
         if not user or user.id != ADMIN_USER_ID:
             return
@@ -2324,10 +2420,13 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             pass
 
     elif data == "pending_open_dashboard":
-        try:
-            await context.bot.delete_message(chat_id=chat_id, message_id=message_id)
-        except Exception as e:
-            logging.error(f"Delete pending message error: {e}")
+        if user:
+            await clear_pending_join_message(context, user.id, fallback_message_id=message_id)
+        else:
+            try:
+                await context.bot.delete_message(chat_id=chat_id, message_id=message_id)
+            except Exception as e:
+                logging.error(f"Delete pending message error: {e}")
 
         welcome_text = build_welcome_message(user_display)
         await context.bot.send_message(chat_id=chat_id, text=welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
