@@ -599,15 +599,19 @@ def get_blocked_users() -> set:
                     blocked.add(int(x))
                 except Exception:
                     pass
+    blocked.discard(int(ADMIN_USER_ID))
     return blocked
 
 
 def mark_user_blocked(uid: int):
+    uid_int = int(uid)
+    if uid_int == int(ADMIN_USER_ID):
+        return
     blocked = _read_local_set(BLOCKED_DB_FILE)
-    blocked.add(int(uid))
+    blocked.add(uid_int)
     _write_local_set(BLOCKED_DB_FILE, blocked)
     if redis_enabled():
-        redis_cmd(["SADD", BLOCKED_USERS_SET_KEY, str(int(uid))])
+        redis_cmd(["SADD", BLOCKED_USERS_SET_KEY, str(uid_int)])
 
 
 def reset_blocked_users() -> int:
@@ -1013,6 +1017,122 @@ def delete_pending_draft(draft_id: str):
     _write_local_json(PENDING_BCAST_FILE, store)
 
 
+def _is_permanent_user_error(err_text: str) -> bool:
+    s = (err_text or "").lower()
+    return any(k in s for k in (
+        "bot was blocked by the user",
+        "user is deactivated",
+        "chat not found",
+        "peer_id_invalid",
+        "forbidden: bot can't initiate conversation",
+        "bot can't send messages to bots",
+    ))
+
+
+async def _send_single_broadcast_payload(
+    context: ContextTypes.DEFAULT_TYPE,
+    uid: int,
+    from_chat_id: int,
+    message_id: int,
+    fallback_text: str = None,
+    reply_markup: InlineKeyboardMarkup = None,
+    photo_file_id: str = None,
+    sticker_file_id: str = None,
+    plain_text: str = None,
+    is_media_or_file: bool = False,
+):
+    has_text = (fallback_text not in (None, "")) or (plain_text not in (None, ""))
+
+    if photo_file_id:
+        caption_val = fallback_text if (fallback_text not in (None, "")) else plain_text
+        try:
+            await context.bot.send_photo(
+                chat_id=uid,
+                photo=photo_file_id,
+                caption=caption_val if caption_val else None,
+                reply_markup=reply_markup,
+                parse_mode="HTML" if caption_val else None,
+            )
+            return
+        except Exception:
+            await context.bot.copy_message(
+                chat_id=uid,
+                from_chat_id=from_chat_id,
+                message_id=message_id,
+                reply_markup=reply_markup,
+            )
+            return
+
+    if sticker_file_id:
+        try:
+            await context.bot.copy_message(
+                chat_id=uid,
+                from_chat_id=from_chat_id,
+                message_id=message_id,
+                reply_markup=reply_markup,
+            )
+            return
+        except Exception:
+            await context.bot.send_sticker(
+                chat_id=uid,
+                sticker=sticker_file_id,
+                reply_markup=reply_markup,
+            )
+            return
+
+    if is_media_or_file:
+        await context.bot.copy_message(
+            chat_id=uid,
+            from_chat_id=from_chat_id,
+            message_id=message_id,
+            reply_markup=reply_markup,
+        )
+        return
+
+    if has_text:
+        txt = fallback_text if (fallback_text not in (None, "")) else plain_text
+        try:
+            await context.bot.send_message(
+                chat_id=uid,
+                text=txt,
+                reply_markup=reply_markup,
+                parse_mode="HTML",
+                disable_web_page_preview=True,
+            )
+            return
+        except Exception as e_html:
+            logging.error(f"HTML broadcast failed for {uid}: {e_html}")
+            try:
+                await context.bot.copy_message(
+                    chat_id=uid,
+                    from_chat_id=from_chat_id,
+                    message_id=message_id,
+                    reply_markup=reply_markup,
+                )
+                return
+            except Exception as e_copy:
+                logging.error(f"Copy broadcast failed for {uid}: {e_copy}")
+                raw_plain = (
+                    plain_text
+                    if (plain_text not in (None, ""))
+                    else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or ""))
+                )
+                await context.bot.send_message(
+                    chat_id=uid,
+                    text=raw_plain or "✨",
+                    reply_markup=reply_markup,
+                    disable_web_page_preview=True,
+                )
+                return
+
+    await context.bot.copy_message(
+        chat_id=uid,
+        from_chat_id=from_chat_id,
+        message_id=message_id,
+        reply_markup=reply_markup,
+    )
+
+
 async def deliver_to_users(
     context: ContextTypes.DEFAULT_TYPE,
     from_chat_id: int,
@@ -1022,6 +1142,7 @@ async def deliver_to_users(
     photo_file_id: str = None,
     sticker_file_id: str = None,
     plain_text: str = None,
+    is_media_or_file: bool = False,
 ) -> dict:
     all_users = get_all_users()
     blocked_users = get_blocked_users()
@@ -1033,84 +1154,45 @@ async def deliver_to_users(
 
     for uid in targets:
         sent_ok = False
-        for attempt in range(2):
+        for attempt in range(3):
             try:
-                if photo_file_id:
-                    caption_val = fallback_text if (fallback_text not in (None, "")) else plain_text
-                    await context.bot.send_photo(
-                        chat_id=uid,
-                        photo=photo_file_id,
-                        caption=caption_val or None,
-                        reply_markup=reply_markup,
-                        parse_mode="HTML" if caption_val else None,
-                    )
-                elif sticker_file_id:
-                    await context.bot.copy_message(
-                        chat_id=uid,
-                        from_chat_id=from_chat_id,
-                        message_id=message_id,
-                    )
-                elif (fallback_text not in (None, "")) or (plain_text not in (None, "")):
-                    txt = fallback_text if (fallback_text not in (None, "")) else plain_text
-                    try:
-                        await context.bot.send_message(
-                            chat_id=uid,
-                            text=txt,
-                            reply_markup=reply_markup,
-                            parse_mode="HTML",
-                            disable_web_page_preview=True,
-                        )
-                    except Exception as e_html:
-                        logging.error(f"HTML broadcast failed for {uid}: {e_html}")
-                        try:
-                            await context.bot.copy_message(
-                                chat_id=uid,
-                                from_chat_id=from_chat_id,
-                                message_id=message_id,
-                                reply_markup=reply_markup,
-                            )
-                        except Exception as e_copy:
-                            logging.error(f"Copy broadcast failed for {uid}: {e_copy}")
-                            raw_plain = (
-                                plain_text
-                                if (plain_text not in (None, ""))
-                                else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or ""))
-                            )
-                            await context.bot.send_message(
-                                chat_id=uid,
-                                text=raw_plain,
-                                reply_markup=reply_markup,
-                                disable_web_page_preview=True,
-                            )
-                else:
-                    await context.bot.copy_message(
-                        chat_id=uid,
-                        from_chat_id=from_chat_id,
-                        message_id=message_id,
-                        reply_markup=reply_markup,
-                    )
+                await _send_single_broadcast_payload(
+                    context=context,
+                    uid=uid,
+                    from_chat_id=from_chat_id,
+                    message_id=message_id,
+                    fallback_text=fallback_text,
+                    reply_markup=reply_markup,
+                    photo_file_id=photo_file_id,
+                    sticker_file_id=sticker_file_id,
+                    plain_text=plain_text,
+                    is_media_or_file=is_media_or_file,
+                )
                 delivered += 1
                 sent_ok = True
                 break
-            except Forbidden:
-                mark_user_blocked(uid)
-                newly_blocked += 1
+            except Forbidden as ex:
+                if uid != int(ADMIN_USER_ID) and _is_permanent_user_error(str(ex)):
+                    mark_user_blocked(uid)
+                    newly_blocked += 1
+                else:
+                    failed += 1
                 break
             except RetryAfter as ra:
-                await asyncio.sleep(min(float(ra.retry_after) + 0.5, 5.0))
+                await asyncio.sleep(min(float(ra.retry_after) + 0.5, 6.0))
             except Exception as ex:
-                err_s = str(ex).lower()
-                if "blocked" in err_s or "deactivated" in err_s or "user is deactivated" in err_s:
+                err_s = str(ex)
+                if uid != int(ADMIN_USER_ID) and _is_permanent_user_error(err_s):
                     mark_user_blocked(uid)
                     newly_blocked += 1
                     break
-                if attempt == 0:
-                    await asyncio.sleep(0.2)
+                if attempt < 2:
+                    await asyncio.sleep(0.25 * (attempt + 1))
                 else:
                     failed += 1
                     break
         if sent_ok:
-            await asyncio.sleep(0.03)
+            await asyncio.sleep(0.025)
 
     return {
         "total_saved": len(all_users),
@@ -1761,9 +1843,13 @@ async def session_alert_command(update: Update, context: ContextTypes.DEFAULT_TY
         try:
             await context.bot.send_message(chat_id=uid, text=alert_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
             sent += 1
-            await asyncio.sleep(0.03)
-        except Forbidden:
-            mark_user_blocked(uid)
+            await asyncio.sleep(0.025)
+        except Forbidden as ex:
+            if uid != int(ADMIN_USER_ID) and _is_permanent_user_error(str(ex)):
+                mark_user_blocked(uid)
+            failed += 1
+        except RetryAfter as ra:
+            await asyncio.sleep(min(float(ra.retry_after) + 0.5, 6.0))
             failed += 1
         except Exception:
             failed += 1
@@ -1803,7 +1889,8 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     reply_msg = update.message.reply_to_message
-    raw_text = update.message.text.partition(" ")[2].strip() if " " in (update.message.text or "") else ""
+    raw_text = update.message.text.partition(" ")[2] if " " in (update.message.text or "") else ""
+    raw_text = raw_text.strip()
 
     if not raw_text and not reply_msg:
         await update.message.reply_text(
@@ -1816,43 +1903,59 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     failed = 0
 
     for uid in users:
-        try:
-            if reply_msg:
-                await context.bot.copy_message(
-                    chat_id=uid,
-                    from_chat_id=reply_msg.chat.id,
-                    message_id=reply_msg.message_id,
-                    reply_markup=reply_msg.reply_markup
-                )
-            else:
-                await context.bot.send_message(
-                    chat_id=uid,
-                    text=raw_text,
-                    parse_mode="HTML",
-                    disable_web_page_preview=True
-                )
-            success += 1
-            await asyncio.sleep(0.03)
-        except Forbidden:
-            mark_user_blocked(uid)
-            failed += 1
-        except Exception:
+        sent_ok = False
+        for attempt in range(3):
             try:
-                if not reply_msg and raw_text:
+                if reply_msg:
+                    await context.bot.copy_message(
+                        chat_id=uid,
+                        from_chat_id=reply_msg.chat.id,
+                        message_id=reply_msg.message_id,
+                        reply_markup=reply_msg.reply_markup
+                    )
+                else:
                     await context.bot.send_message(
                         chat_id=uid,
-                        text=html.escape(raw_text),
+                        text=raw_text,
                         parse_mode="HTML",
                         disable_web_page_preview=True
                     )
-                    success += 1
+                success += 1
+                sent_ok = True
+                break
+            except Forbidden as ex:
+                if uid != int(ADMIN_USER_ID) and _is_permanent_user_error(str(ex)):
+                    mark_user_blocked(uid)
+                failed += 1
+                break
+            except RetryAfter as ra:
+                await asyncio.sleep(min(float(ra.retry_after) + 0.5, 6.0))
+            except Exception:
+                if not reply_msg and raw_text and attempt == 0:
+                    try:
+                        await context.bot.send_message(
+                            chat_id=uid,
+                            text=html.escape(raw_text),
+                            parse_mode="HTML",
+                            disable_web_page_preview=True
+                        )
+                        success += 1
+                        sent_ok = True
+                        break
+                    except Forbidden as ex2:
+                        if uid != int(ADMIN_USER_ID) and _is_permanent_user_error(str(ex2)):
+                            mark_user_blocked(uid)
+                        failed += 1
+                        break
+                    except Exception:
+                        pass
+                if attempt < 2:
+                    await asyncio.sleep(0.25 * (attempt + 1))
                 else:
                     failed += 1
-            except Forbidden:
-                mark_user_blocked(uid)
-                failed += 1
-            except Exception:
-                failed += 1
+                    break
+        if sent_ok:
+            await asyncio.sleep(0.025)
 
     await update.message.reply_text(
         f'{ce(E_CHECK_GREEN, "✅")} 𝐁𝐫𝐨𝐚𝐝𝐜𝐚𝐬𝐭 𝐂𝐨𝐦𝐩𝐥𝐞𝐭𝐞𝐝!\n\n'
@@ -1910,34 +2013,53 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     failed = 0
 
     for uid in users:
-        try:
-            await context.bot.send_message(
-                chat_id=uid,
-                text=msg_text,
-                reply_markup=kb,
-                parse_mode="HTML",
-                disable_web_page_preview=True
-            )
-            success += 1
-            await asyncio.sleep(0.03)
-        except Forbidden:
-            mark_user_blocked(uid)
-            failed += 1
-        except Exception:
+        sent_ok = False
+        for attempt in range(3):
             try:
                 await context.bot.send_message(
                     chat_id=uid,
-                    text=html.escape(msg_text),
+                    text=msg_text,
                     reply_markup=kb,
                     parse_mode="HTML",
                     disable_web_page_preview=True
                 )
                 success += 1
-            except Forbidden:
-                mark_user_blocked(uid)
+                sent_ok = True
+                break
+            except Forbidden as ex:
+                if uid != int(ADMIN_USER_ID) and _is_permanent_user_error(str(ex)):
+                    mark_user_blocked(uid)
                 failed += 1
+                break
+            except RetryAfter as ra:
+                await asyncio.sleep(min(float(ra.retry_after) + 0.5, 6.0))
             except Exception:
-                failed += 1
+                if attempt == 0:
+                    try:
+                        await context.bot.send_message(
+                            chat_id=uid,
+                            text=html.escape(msg_text),
+                            reply_markup=kb,
+                            parse_mode="HTML",
+                            disable_web_page_preview=True
+                        )
+                        success += 1
+                        sent_ok = True
+                        break
+                    except Forbidden as ex2:
+                        if uid != int(ADMIN_USER_ID) and _is_permanent_user_error(str(ex2)):
+                            mark_user_blocked(uid)
+                        failed += 1
+                        break
+                    except Exception:
+                        pass
+                if attempt < 2:
+                    await asyncio.sleep(0.25 * (attempt + 1))
+                else:
+                    failed += 1
+                    break
+        if sent_ok:
+            await asyncio.sleep(0.025)
 
     await update.message.reply_text(
         f'{ce(E_CHECK_GREEN, "✅")} <b>Button Broadcast Sent!</b>\n\n'
@@ -1962,20 +2084,29 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
 
         photo_id = message.photo[-1].file_id if message.photo else None
         is_sticker = bool(message.sticker)
+        is_media_or_file = bool(
+            message.video
+            or message.animation
+            or message.document
+            or message.audio
+            or message.voice
+            or message.video_note
+        )
         text_or_caption = message.caption_html or message.text_html or message.caption or message.text or ""
         plain_raw = message.caption or message.text or ""
 
-        # Broadcast 1: Plain / No Buttons
+        # Broadcast 1: Plain / No Buttons (sab kuch: text, "hi", single emoji, photo, sticker, media, file)
         if chat_id == int(BROADCAST_CHANNEL_PLAIN_ID):
             res = await deliver_to_users(
                 context,
                 from_chat_id=chat_id,
                 message_id=message.message_id,
-                fallback_text=text_or_caption if not is_sticker else None,
+                fallback_text=text_or_caption if (not is_sticker and not is_media_or_file) else (message.caption_html or message.caption or None),
                 reply_markup=None,
                 photo_file_id=photo_id,
                 sticker_file_id=message.sticker.file_id if is_sticker else None,
-                plain_text=plain_raw if not is_sticker else None,
+                plain_text=plain_raw if (not is_sticker and not is_media_or_file) else None,
+                is_media_or_file=is_media_or_file and not photo_id,
             )
             get_next_count(CHANNEL_POST_COUNTER_KEY)
             try:
@@ -1990,15 +2121,17 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
 
         # Broadcast 2: Fixed Buttons (CONTACT OWNER + START THE BOT)
         if chat_id == int(BROADCAST_CHANNEL_FIXED_ID):
+            fixed_kb = build_fixed_broadcast_2_keyboard()
             res = await deliver_to_users(
                 context,
                 from_chat_id=chat_id,
                 message_id=message.message_id,
-                fallback_text=text_or_caption if not is_sticker else None,
-                reply_markup=None if is_sticker else build_fixed_broadcast_2_keyboard(),
+                fallback_text=text_or_caption if (not is_sticker and not is_media_or_file) else (message.caption_html or message.caption or None),
+                reply_markup=fixed_kb,
                 photo_file_id=photo_id,
                 sticker_file_id=message.sticker.file_id if is_sticker else None,
-                plain_text=plain_raw if not is_sticker else None,
+                plain_text=plain_raw if (not is_sticker and not is_media_or_file) else None,
+                is_media_or_file=is_media_or_file and not photo_id,
             )
             get_next_count(CHANNEL_POST_COUNTER_KEY)
             try:
@@ -2020,6 +2153,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 "message_id": message.message_id,
                 "photo_file_id": photo_id,
                 "is_sticker": is_sticker,
+                "is_media_or_file": is_media_or_file and not photo_id,
                 "sticker_file_id": message.sticker.file_id if is_sticker else None,
                 "text_or_caption": text_or_caption,
                 "plain_text": plain_raw,
@@ -2253,15 +2387,18 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             return
         kb = build_markup_from_buttons_spec(draft.get("buttons", []))
         channel_title = draft.get("channel_title") or "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐁𝐎𝐓 𝐏𝐎𝐒𝐓𝐈𝐍𝐆𝐒"
+        is_sticker = bool(draft.get("is_sticker"))
+        is_media_or_file = bool(draft.get("is_media_or_file"))
         res = await deliver_to_users(
             context,
             from_chat_id=int(draft["from_chat_id"]),
             message_id=int(draft["message_id"]),
-            fallback_text=draft.get("text_or_caption") if not draft.get("is_sticker") else None,
-            reply_markup=None if draft.get("is_sticker") else kb,
+            fallback_text=draft.get("text_or_caption") if (not is_sticker and not is_media_or_file) else draft.get("text_or_caption"),
+            reply_markup=kb,
             photo_file_id=draft.get("photo_file_id"),
-            sticker_file_id=draft.get("sticker_file_id") if draft.get("is_sticker") else None,
-            plain_text=draft.get("plain_text") if not draft.get("is_sticker") else None,
+            sticker_file_id=draft.get("sticker_file_id") if is_sticker else None,
+            plain_text=draft.get("plain_text") if (not is_sticker and not is_media_or_file) else None,
+            is_media_or_file=is_media_or_file,
         )
         get_next_count(CHANNEL_POST_COUNTER_KEY)
         delete_pending_draft(draft_id)
@@ -2852,112 +2989,4 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
     elif data == "tournament_joining":
         resp_text = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-            f'{ce(E_TROPHY_CUP, "🏆")} 𝐓𝐎𝐔𝐑𝐍𝐀𝐌𝐄𝐍𝐓 𝐉𝐎𝐈𝐍𝐈𝐍𝐆 & 𝐏𝐑𝐈𝐙𝐄𝐒 𝐆𝐔𝐈𝐃𝐀𝐍𝐂𝐄 {ce(E_TROPHY_CUP, "🏆")}\n\n'
-            f'{ce(E_FOUR_STARS, "✨")} <b>Participate in official platform trading tournaments to win massive cash prizes:</b>\n\n'
-            f'{ce(E_CHECK_GREEN, "✅")} 𝐄𝐋𝐈𝐆𝐈𝐁𝐈𝐋𝐈𝐓𝐘 & 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍: <b>Check requirements and register your account via our official broker link.</b>\n\n'
-            f'{ce(E_SHOOTING_STAR, "📊")} 𝐒𝐓𝐑𝐀𝐓𝐄𝐆𝐘 & 𝐀𝐃𝐌𝐈𝐍 𝐒𝐔𝐏𝐏𝐎𝐑𝐓: <b>Get direct guidance, specialized tournament setups, and competition tips.</b>\n\n'
-            f'{ce(E_MEDAL_RIBBON, "🏆")} 𝐂𝐀𝐒𝐇 𝐏𝐑𝐈𝐙𝐄 𝐏𝐎𝐎𝐋: <b>Compete on leaderboards and secure top positions for exclusive reward distribution.</b>\n\n'
-            f'{ce(E_LINK_CHAIN, "🔗")} 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐑𝐄𝐆𝐈𝐒𝐓𝐑𝐀𝐓𝐈𝐎𝐍 𝐋𝐈𝐍𝐊:\n{QUOTEX_LINK} {ce(E_SHOOTING_STAR, "🌐")}\n\n'
-            f'{ce(E_CHAT_BUBBLE, "💬")} 𝐍𝐄𝐄𝐃 𝐇𝐄𝐋𝐏? <b>Tap the "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑" button below for direct assistance!</b> {ce(E_CHECK_GREEN, "✅")}'
-        )
-        kb = InlineKeyboardMarkup([
-            [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
-            [
-                btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_tournament"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
-            ],
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
-        ])
-        await context.bot.edit_message_text(resp_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
-
-    elif data in ["signal_win", "signal_loss"]:
-        if data == "signal_win":
-            get_next_count(WIN_COUNTER_KEY)
-            result_title = f'{ce(E_TROPHY_CUP, "🎉")} 𝐂𝐎𝐍𝐆𝐑𝐀𝐓𝐔𝐋𝐀𝐓𝐈𝐎𝐍𝐒! 𝐏𝐑𝐎𝐅𝐈𝐓 𝐑𝐄𝐂𝐎𝐑𝐃𝐄𝐃 (𝐖𝐈𝐍 {ce(E_CHECK_GREEN, "🏆")})'
-        else:
-            get_next_count(LOSS_COUNTER_KEY)
-            result_title = f'{ce(E_WARN_TRIANGLE, "⚠️")} 𝐋𝐎𝐒𝐒 𝐑𝐄𝐂𝐎𝐕𝐄𝐑𝐘 𝐍𝐄𝐄𝐃𝐄𝐃 - 𝐑𝐄𝐂𝐎𝐕𝐄𝐑 𝐈𝐍 𝐍𝐄𝐗𝐓 𝐒𝐄𝐒𝐒𝐈𝐎𝐍'
-
-        acc = get_accuracy_summary()
-        feedback_text = (
-            f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
-            f'{result_title}\n\n'
-            f'{ce(E_CHECK_GREEN, "✅")} 𝐅𝐄𝐄𝐃𝐁𝐀𝐂𝐊 𝐑𝐄𝐂𝐄𝐈𝐕𝐄𝐃 𝐒𝐔𝐂𝐂𝐄𝐒𝐒𝐅𝐔𝐋𝐋𝐘!\n'
-            f'<b>Updated Accuracy:</b> <b>{acc["win_rate"]}% ({acc["wins"]}W / {acc["losses"]}L)</b>\n'
-            f'<b>Thank you for helping us track signal accuracy and improve community performance.</b>'
-        )
-        kb = InlineKeyboardMarkup([
-            [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
-        ])
-        await context.bot.edit_message_text(feedback_text, chat_id=chat_id, message_id=message_id, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
-
-    elif data == "back_home":
-        welcome_text = build_welcome_message(user_display)
-        await context.bot.edit_message_text(welcome_text, chat_id=chat_id, message_id=message_id, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
-
-    elif data == "back_home_delete":
-        try:
-            await context.bot.delete_message(chat_id=chat_id, message_id=message_id)
-        except Exception as e:
-            logging.error(f"Delete message error: {e}")
-
-
-class handler(BaseHTTPRequestHandler):
-    def do_POST(self):
-        content_length = int(self.headers.get('Content-Length', 0))
-        post_data = self.rfile.read(content_length)
-
-        try:
-            json_data = json.loads(post_data.decode('utf-8'))
-
-            async def process():
-                application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
-
-                application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, global_text_handler))
-                application.add_handler(ChatJoinRequestHandler(handle_join_request))
-                application.add_handler(CommandHandler("start", start_command))
-                application.add_handler(CommandHandler("profile", profile_command))
-                application.add_handler(CommandHandler("reset_blocked", reset_blocked_command))
-                application.add_handler(CommandHandler("set_hook", set_hook_command))
-                application.add_handler(CommandHandler("channel", channel_command))
-                application.add_handler(CommandHandler("signals", signals_command))
-                application.add_handler(CommandHandler("vip", vip_command))
-                application.add_handler(CommandHandler("contact", contact_command))
-                application.add_handler(CommandHandler("calc", calc_command))
-                application.add_handler(CommandHandler("approve", approve_command))
-                application.add_handler(CommandHandler("reject", reject_command))
-                application.add_handler(CommandHandler("session_alert", session_alert_command))
-                application.add_handler(CommandHandler("stats", stats_command))
-                application.add_handler(CommandHandler("broadcast", broadcast_command))
-                application.add_handler(CommandHandler("send_btn", send_btn_command))
-                application.add_handler(CallbackQueryHandler(verify_id_choose_handler, pattern="^verify_id_choose$"))
-                application.add_handler(CallbackQueryHandler(verify_id_start_handler, pattern="^verify_id_(vip|compound|tournament|all)$"))
-                application.add_handler(CallbackQueryHandler(button_callback_handler))
-                application.add_handler(
-                    MessageHandler(
-                        filters.UpdateType.CHANNEL_POST | filters.UpdateType.EDITED_CHANNEL_POST,
-                        forward_channel_posts
-                    )
-                )
-
-                async with application:
-                    await application.process_update(
-                        Update.de_json(json_data, application.bot)
-                    )
-
-            asyncio.run(process())
-
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(b'OK')
-        except Exception as e:
-            logging.error(f"Webhook error: {e}")
-            self.send_response(500)
-            self.end_headers()
-
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header('Content-type', 'text/plain')
-        self.end_headers()
-
-        self.wfile.write(f"{BOT_NAME} Data Log Bot is active on Vercel!".encode('utf-8'))
+            f'{ce(E_TROPHY_CUP
