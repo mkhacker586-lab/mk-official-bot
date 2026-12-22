@@ -1551,7 +1551,6 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
     )
 
     kb = InlineKeyboardMarkup([
-        [cbtn("𝐋𝐀𝐔𝐍𝐂𝐇 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓", "primary", E_BTN_AI_ROCKET, BOT_1_START)],
         [btn("𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
         [
             btn("𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CROWN, url="https://t.me/m/jY55Z4p_Yzhk"),
@@ -1562,7 +1561,7 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
             btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
         ],
         [btn("𝐕𝐈𝐄𝐖 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK)],
-        [btn("𝐃𝐈𝐒𝐌𝐈𝐒𝐒 𝐍𝐎𝐓𝐈𝐂𝐄", "danger", E_BTN_DEL_CROSS, callback_data="dismiss_join_notice")],
+        [btn("𝐎𝐏𝐄𝐍 𝐁𝐎𝐓 𝐃𝐀𝐒𝐇𝐁𝐎𝐀𝐑𝐃", "success", E_FOUR_STARS, callback_data="pending_open_dashboard")],
     ])
 
     try:
@@ -1589,7 +1588,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     is_join_sync = bool(context.args and context.args[0].strip().lower() == "join_sync")
     source_label = "Join Request Launch Sync" if is_join_sync else "Bot /start Command"
 
-    if update.effective_user:
+    if is_join_sync and update.effective_user:
         await clear_pending_join_message(context, update.effective_user.id)
 
     await send_data_to_log_channel(update, context, source_label)
