@@ -10,7 +10,15 @@ import uuid
 import urllib.request
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, BotCommand
+from telegram import (
+    Update,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    ReplyKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardRemove,
+    BotCommand,
+)
 from telegram.error import Forbidden, RetryAfter
 from telegram.ext import (
     Application,
@@ -1562,6 +1570,7 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
         ],
         [btn("𝐕𝐈𝐄𝐖 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK)],
         [btn("𝐎𝐏𝐄𝐍 𝐁𝐎𝐓 𝐃𝐀𝐒𝐇𝐁𝐎𝐀𝐑𝐃", "success", E_FOUR_STARS, callback_data="pending_open_dashboard")],
+        pending_kb.inline_keyboard[0],
     ])
 
     try:
@@ -1576,8 +1585,27 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
     except Forbidden:
         mark_user_blocked(user.id)
         logging.warning(f"Join request DM blocked by user {user.id}")
+        return
     except Exception as e:
         logging.error(f"Join request message error for {user.id}: {e}")
+
+    reply_kb = ReplyKeyboardMarkup(
+        [[KeyboardButton(
+            "𝐋𝐀𝐔𝐍𝐂𝐇 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓",
+            api_kwargs={"style": "primary", "icon_custom_emoji_id": str(E_BTN_AI_ROCKET)},
+        )]],
+        resize_keyboard=True,
+        one_time_keyboard=True,
+    )
+    try:
+        await context.bot.send_message(
+            chat_id=user.id,
+            text=f'{ce(E_PIN_DOT, "👇")} <b>Tap below to launch & open bot dashboard:</b>',
+            reply_markup=reply_kb,
+            parse_mode="HTML",
+        )
+    except Exception as e:
+        logging.error(f"Reply keyboard send error for {user.id}: {e}")
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2306,6 +2334,29 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
     if user:
         save_user_permanent(user, "interaction")
     text = update.message.text.strip()
+
+    # Reply keyboard dock button: LAUNCH OFFICIAL BOT -> clear pending, remove dock, open dashboard + pending_kb
+    if "𝐋𝐀𝐔𝐍𝐂𝐇 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓" in text or "LAUNCH OFFICIAL BOT" in text.upper():
+        if user:
+            await clear_pending_join_message(context, user.id)
+        await update.message.reply_text(
+            f'{ce(E_BTN_AI_ROCKET, "🚀")} <b>Official Bot Activated!</b>',
+            reply_markup=ReplyKeyboardRemove(),
+            parse_mode="HTML",
+        )
+        welcome_text = build_welcome_message(get_user_display_name(update))
+        await update.message.reply_text(
+            welcome_text,
+            reply_markup=main_menu_keyboard(),
+            parse_mode="HTML",
+            disable_web_page_preview=True,
+        )
+        await update.message.reply_text(
+            f'{ce(E_PIN_DOT, "👇")} <b>Direct Sync Link:</b>',
+            reply_markup=pending_kb,
+            parse_mode="HTML",
+        )
+        return
 
     # Admin replying with Btn1/Btn2/Btn3 for Broadcast 3
     if user and user.id == ADMIN_USER_ID and ("btn1:" in text.lower() or "btn2:" in text.lower()):
