@@ -1031,44 +1031,33 @@ async def deliver_to_users(
     newly_blocked = 0
     failed = 0
 
-    has_html_text = bool(fallback_text and str(fallback_text).strip())
-    has_plain_text = bool(plain_text and str(plain_text).strip())
-
     for uid in targets:
         sent_ok = False
         for attempt in range(2):
             try:
                 if photo_file_id:
-                    caption_val = fallback_text if has_html_text else (plain_text if has_plain_text else None)
-                    try:
-                        await context.bot.send_photo(
-                            chat_id=uid,
-                            photo=photo_file_id,
-                            caption=caption_val or None,
-                            reply_markup=reply_markup,
-                            parse_mode="HTML" if (caption_val and has_html_text) else None,
-                        )
-                    except Exception:
-                        await context.bot.copy_message(
-                            chat_id=uid,
-                            from_chat_id=from_chat_id,
-                            message_id=message_id,
-                            reply_markup=reply_markup,
-                        )
+                    caption_val = fallback_text if (fallback_text not in (None, "")) else plain_text
+                    await context.bot.send_photo(
+                        chat_id=uid,
+                        photo=photo_file_id,
+                        caption=caption_val or None,
+                        reply_markup=reply_markup,
+                        parse_mode="HTML" if caption_val else None,
+                    )
                 elif sticker_file_id:
                     await context.bot.copy_message(
                         chat_id=uid,
                         from_chat_id=from_chat_id,
                         message_id=message_id,
                     )
-                elif has_html_text or has_plain_text:
-                    txt = fallback_text if has_html_text else plain_text
+                elif (fallback_text not in (None, "")) or (plain_text not in (None, "")):
+                    txt = fallback_text if (fallback_text not in (None, "")) else plain_text
                     try:
                         await context.bot.send_message(
                             chat_id=uid,
                             text=txt,
                             reply_markup=reply_markup,
-                            parse_mode="HTML" if has_html_text else None,
+                            parse_mode="HTML",
                             disable_web_page_preview=True,
                         )
                     except Exception as e_html:
@@ -1084,7 +1073,7 @@ async def deliver_to_users(
                             logging.error(f"Copy broadcast failed for {uid}: {e_copy}")
                             raw_plain = (
                                 plain_text
-                                if has_plain_text
+                                if (plain_text not in (None, ""))
                                 else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or ""))
                             )
                             await context.bot.send_message(
@@ -1094,7 +1083,6 @@ async def deliver_to_users(
                                 disable_web_page_preview=True,
                             )
                 else:
-                    # Akela emoji / non-text channel post (e.g., custom emoji message without plain text)
                     await context.bot.copy_message(
                         chat_id=uid,
                         from_chat_id=from_chat_id,
