@@ -1140,11 +1140,12 @@ async def sync_menu_commands(application: Application):
         return
     try:
         await application.bot.set_my_commands([
-            BotCommand("start", "START THE BOT & OPEN DASHBOARD"),
-            BotCommand("channel", "JOIN M.K OFFICIAL CHANNEL"),
-            BotCommand("contact", "CONTACT OWNER"),
-            BotCommand("signals", "GET LIVE OTC SIGNALS"),
-            BotCommand("vip", "JOIN PREMIUM VIP"),
+            BotCommand("start", "🚀 𝐒𝐓𝐀𝐑𝐓 𝐓𝐇𝐄 𝐁𝐎𝐓 & 𝐎𝐏𝐄𝐍 𝐃𝐀𝐒𝐇𝐁𝐎𝐀𝐑𝐃 🚀"),
+            BotCommand("channel", "📢 𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋"),
+            BotCommand("contact", "💬 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 👑"),
+            BotCommand("signals", "📊 𝐆𝐄𝐓 𝐋𝐈𝐕𝐄 𝐎𝐓𝐂 𝐒𝐈𝐆𝐍𝐀𝐋𝐒"),
+            BotCommand("vip", "💎 𝐉𝐎𝐈𝐍 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏"),
+            BotCommand("profile", "👑 𝐌𝐘 𝐏𝐑𝐎𝐅𝐈𝐋𝐄 💎"),
         ])
         MENU_COMMANDS_SYNCED = True
     except Exception as e:
@@ -1287,11 +1288,15 @@ def build_my_profile_text(user) -> str:
 
 def my_profile_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
-        [btn("𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "danger", E_DIAMOND, callback_data="mk_premium_vip")],
-        [btn("𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_TARGET_RING, url=CHANNEL_LINK)],
-        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
-        [btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose")],
-        [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
+        [
+            btn("𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏", "danger", E_DIAMOND, callback_data="mk_premium_vip"),
+            btn("𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_TARGET_RING, url=CHANNEL_LINK),
+        ],
+        [
+            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
+        ],
+        [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "success", E_FOUR_STARS, callback_data="back_home")],
     ])
 
 
