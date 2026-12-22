@@ -10,7 +10,7 @@ import uuid
 import urllib.request
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, BotCommand
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import Forbidden, RetryAfter
 from telegram.ext import (
     Application,
@@ -982,19 +982,17 @@ def save_pending_draft(draft_id: str, draft_data: dict):
 def get_pending_draft(draft_id: str = None) -> tuple[str, dict | None]:
     if not draft_id:
         if redis_enabled():
-            active_res = redis_cmd(["GET", ADMIN_ACTIVE_DRAFT_KEY])
-            if active_res:
-                draft_id = str(active_res).strip()
+            draft_id = redis_cmd(["GET", ADMIN_ACTIVE_DRAFT_KEY])
         if not draft_id:
             store = _read_local_json(PENDING_BCAST_FILE, {"drafts": {}, "active": ""})
-            draft_id = str(store.get("active", "") or "")
+            draft_id = store.get("active", "")
     if not draft_id:
         return "", None
     if redis_enabled():
         raw = redis_cmd(["HGET", PENDING_BCAST_HASH_KEY, str(draft_id)])
         if raw:
             try:
-                return str(draft_id), json.loads(raw) if isinstance(raw, str) else raw
+                return str(draft_id), json.loads(raw)
             except Exception:
                 pass
     store = _read_local_json(PENDING_BCAST_FILE, {"drafts": {}, "active": ""})
@@ -1003,13 +1001,11 @@ def get_pending_draft(draft_id: str = None) -> tuple[str, dict | None]:
 
 
 def delete_pending_draft(draft_id: str):
-    cmds = [["HDEL", PENDING_BCAST_HASH_KEY, str(draft_id)]]
-    cur_active = None
     if redis_enabled():
-        cur_active = redis_cmd(["GET", ADMIN_ACTIVE_DRAFT_KEY])
-        if str(cur_active or "") == str(draft_id):
-            cmds.append(["DEL", ADMIN_ACTIVE_DRAFT_KEY])
-        redis_pipeline(cmds)
+        redis_pipeline([
+            ["HDEL", PENDING_BCAST_HASH_KEY, str(draft_id)],
+            ["DEL", ADMIN_ACTIVE_DRAFT_KEY],
+        ])
     store = _read_local_json(PENDING_BCAST_FILE, {"drafts": {}, "active": ""})
     store.get("drafts", {}).pop(str(draft_id), None)
     if store.get("active") == str(draft_id):
@@ -1263,30 +1259,11 @@ def my_profile_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [
             btn("𝐉𝐎𝐈𝐍 𝐕𝐈𝐏", "success", E_DIAMOND, callback_data="mk_premium_vip"),
-            btn("𝐉𝐎𝐈𝐍 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK),
-        ],
-        [
             btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CHAT_BUBBLE, url=ADMIN_USERNAME),
-            btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "success", E_CHECK_GREEN, callback_data="verify_id_choose"),
         ],
+        [btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose")],
         [btn("𝐌𝐀𝐈𝐍 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
     ])
-
-
-async def sync_bot_menu_commands(bot):
-    try:
-        commands = [
-            BotCommand("start", "Open Main Dashboard"),
-            BotCommand("profile", "My Profile & VIP Status"),
-            BotCommand("signals", "OTC, Analysis & Future Signals"),
-            BotCommand("vip", "VIP Access & Verification"),
-            BotCommand("channel", "Official Premium Channel"),
-            BotCommand("calc", "Compounding Calculator"),
-            BotCommand("contact", "Contact Owner"),
-        ]
-        await bot.set_my_commands(commands)
-    except Exception as e:
-        logging.error(f"set_my_commands error: {e}")
 
 
 async def send_data_to_log_channel(update: Update, context: ContextTypes.DEFAULT_TYPE, source_action: str):
@@ -1495,7 +1472,6 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user:
         save_user_permanent(update.effective_user, "start")
     context.user_data.pop("awaiting_trader_id", None)
-    await sync_bot_menu_commands(context.bot)
     await send_data_to_log_channel(update, context, "Bot /start Command")
     user_display = get_user_display_name(update)
     welcome_text = build_welcome_message(user_display)
@@ -1506,12 +1482,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.effective_user or not update.message:
         return
     save_user_permanent(update.effective_user, "interaction")
-    await update.message.reply_text(
-        build_my_profile_text(update.effective_user),
-        reply_markup=my_profile_keyboard(),
-        parse_mode="HTML",
-        disable_web_page_preview=True,
-    )
+    await update.message.reply_text(build_my_profile_text(update.effective_user), reply_markup=my_profile_keyboard(), parse_mode="HTML")
 
 
 async def reset_blocked_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1547,7 +1518,6 @@ async def set_hook_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 write_timeout=15,
                 connect_timeout=15,
             )
-            await sync_bot_menu_commands(context.bot)
             await update.message.reply_text(
                 f'{ce(E_CHECK_GREEN, "✅")} <b>Webhook Updated!</b> (Attempt {attempt})\n'
                 f'<b>URL:</b> <code>{html.escape(target_url)}</code>\n'
