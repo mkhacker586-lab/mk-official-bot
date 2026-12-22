@@ -1013,12 +1013,6 @@ def delete_pending_draft(draft_id: str):
     _write_local_json(PENDING_BCAST_FILE, store)
 
 
-def _strip_tg_emoji_tags(html_text: str) -> str:
-    if not html_text:
-        return ""
-    return re.sub(r'<tg-emoji[^>]*>(.*?)</tg-emoji>', r'\1', html_text, flags=re.DOTALL)
-
-
 async def deliver_to_users(
     context: ContextTypes.DEFAULT_TYPE,
     from_chat_id: int,
@@ -1037,28 +1031,29 @@ async def deliver_to_users(
     newly_blocked = 0
     failed = 0
 
+    has_html_text = bool(fallback_text and str(fallback_text).strip())
+    has_plain_text = bool(plain_text and str(plain_text).strip())
+
     for uid in targets:
         sent_ok = False
         for attempt in range(2):
             try:
                 if photo_file_id:
-                    caption_val = fallback_text if (fallback_text not in (None, "")) else plain_text
+                    caption_val = fallback_text if has_html_text else (plain_text if has_plain_text else None)
                     try:
                         await context.bot.send_photo(
                             chat_id=uid,
                             photo=photo_file_id,
                             caption=caption_val or None,
                             reply_markup=reply_markup,
-                            parse_mode="HTML" if caption_val else None,
+                            parse_mode="HTML" if (caption_val and has_html_text) else None,
                         )
                     except Exception:
-                        clean_cap = _strip_tg_emoji_tags(caption_val or "")
-                        await context.bot.send_photo(
+                        await context.bot.copy_message(
                             chat_id=uid,
-                            photo=photo_file_id,
-                            caption=clean_cap or None,
+                            from_chat_id=from_chat_id,
+                            message_id=message_id,
                             reply_markup=reply_markup,
-                            parse_mode="HTML" if clean_cap else None,
                         )
                 elif sticker_file_id:
                     await context.bot.copy_message(
@@ -1066,50 +1061,40 @@ async def deliver_to_users(
                         from_chat_id=from_chat_id,
                         message_id=message_id,
                     )
-                elif (fallback_text not in (None, "")) or (plain_text not in (None, "")):
-                    txt = fallback_text if (fallback_text not in (None, "")) else plain_text
+                elif has_html_text or has_plain_text:
+                    txt = fallback_text if has_html_text else plain_text
                     try:
                         await context.bot.send_message(
                             chat_id=uid,
                             text=txt,
                             reply_markup=reply_markup,
-                            parse_mode="HTML",
+                            parse_mode="HTML" if has_html_text else None,
                             disable_web_page_preview=True,
                         )
                     except Exception as e_html:
                         logging.error(f"HTML broadcast failed for {uid}: {e_html}")
                         try:
-                            clean_html = _strip_tg_emoji_tags(txt or "")
+                            await context.bot.copy_message(
+                                chat_id=uid,
+                                from_chat_id=from_chat_id,
+                                message_id=message_id,
+                                reply_markup=reply_markup,
+                            )
+                        except Exception as e_copy:
+                            logging.error(f"Copy broadcast failed for {uid}: {e_copy}")
+                            raw_plain = (
+                                plain_text
+                                if has_plain_text
+                                else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or ""))
+                            )
                             await context.bot.send_message(
                                 chat_id=uid,
-                                text=clean_html,
+                                text=raw_plain,
                                 reply_markup=reply_markup,
-                                parse_mode="HTML",
                                 disable_web_page_preview=True,
                             )
-                        except Exception as e_clean:
-                            logging.error(f"Clean HTML broadcast failed for {uid}: {e_clean}")
-                            try:
-                                await context.bot.copy_message(
-                                    chat_id=uid,
-                                    from_chat_id=from_chat_id,
-                                    message_id=message_id,
-                                    reply_markup=reply_markup,
-                                )
-                            except Exception as e_copy:
-                                logging.error(f"Copy broadcast failed for {uid}: {e_copy}")
-                                raw_plain = (
-                                    plain_text
-                                    if (plain_text not in (None, ""))
-                                    else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or ""))
-                                )
-                                await context.bot.send_message(
-                                    chat_id=uid,
-                                    text=raw_plain,
-                                    reply_markup=reply_markup,
-                                    disable_web_page_preview=True,
-                                )
                 else:
+                    # Akela emoji / non-text channel post (e.g., custom emoji message without plain text)
                     await context.bot.copy_message(
                         chat_id=uid,
                         from_chat_id=from_chat_id,
@@ -1984,8 +1969,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
         channel_title = message.chat.title or "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐁𝐎𝐓 𝐏𝐎𝐒𝐓𝐈𝐍𝐆𝐒"
         post_key = f"{chat_id}:{message.message_id}:{message.edit_date or 'new'}"
         if redis_enabled():
-            added = redis_cmd(["SADD", PROCESSED_POSTS_SET_KEY, post_key])
-            if added == 0 or str(added) == "0":
+            if redis_cmd(["SADD", PROCESSED_POSTS_SET_KEY, post_key]) == 0:
                 return
 
         photo_id = message.photo[-1].file_id if message.photo else None
