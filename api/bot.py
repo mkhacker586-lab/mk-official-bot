@@ -228,6 +228,7 @@ PENDING_BCAST_HASH_KEY = f"{BOT_KEY_PREFIX}:pending_broadcasts"
 ADMIN_ACTIVE_DRAFT_KEY = f"{BOT_KEY_PREFIX}:admin_active_draft"
 USER_SIG_USAGE_HASH_KEY = f"{BOT_KEY_PREFIX}:user_signal_usage"
 PENDING_JOIN_MSG_HASH_KEY = f"{BOT_KEY_PREFIX}:pending_join_msgs"
+PENDING_DOCK_MSG_HASH_KEY = f"{BOT_KEY_PREFIX}:pending_dock_msgs"
 
 # Fallback /tmp paths
 JOIN_COUNTER_FILE = f"/tmp/join_counter_{BOT_KEY_PREFIX}.txt"
@@ -242,6 +243,7 @@ PERIOD_COUNTS_FILE = f"/tmp/period_counts_{BOT_KEY_PREFIX}.json"
 PENDING_BCAST_FILE = f"/tmp/pending_bcast_{BOT_KEY_PREFIX}.json"
 USER_SIG_USAGE_FILE = f"/tmp/user_sig_usage_{BOT_KEY_PREFIX}.json"
 PENDING_JOIN_MSG_FILE = f"/tmp/pending_join_msgs_{BOT_KEY_PREFIX}.json"
+PENDING_DOCK_MSG_FILE = f"/tmp/pending_dock_msgs_{BOT_KEY_PREFIX}.json"
 
 OTC_ASSETS = [
     "USD/PHP (OTC)",
@@ -537,6 +539,36 @@ def clear_pending_join_message_id(user_id: int):
     _write_local_json(PENDING_JOIN_MSG_FILE, data)
 
 
+def save_pending_dock_message_id(user_id: int, message_id: int):
+    uid_str = str(int(user_id))
+    mid_str = str(int(message_id))
+    if redis_enabled():
+        redis_cmd(["HSET", PENDING_DOCK_MSG_HASH_KEY, uid_str, mid_str])
+    data = _read_local_json(PENDING_DOCK_MSG_FILE, {})
+    data[uid_str] = int(message_id)
+    _write_local_json(PENDING_DOCK_MSG_FILE, data)
+
+
+def get_pending_dock_message_id(user_id: int) -> int | None:
+    uid_str = str(int(user_id))
+    if redis_enabled():
+        res = redis_cmd(["HGET", PENDING_DOCK_MSG_HASH_KEY, uid_str])
+        if res is not None and str(res).strip().isdigit():
+            return int(str(res).strip())
+    data = _read_local_json(PENDING_DOCK_MSG_FILE, {})
+    val = data.get(uid_str)
+    return int(val) if val is not None else None
+
+
+def clear_pending_dock_message_id(user_id: int):
+    uid_str = str(int(user_id))
+    if redis_enabled():
+        redis_cmd(["HDEL", PENDING_DOCK_MSG_HASH_KEY, uid_str])
+    data = _read_local_json(PENDING_DOCK_MSG_FILE, {})
+    data.pop(uid_str, None)
+    _write_local_json(PENDING_DOCK_MSG_FILE, data)
+
+
 async def clear_pending_join_message(context: ContextTypes.DEFAULT_TYPE, user_id: int, fallback_message_id: int = None):
     msg_id = get_pending_join_message_id(user_id) or fallback_message_id
     if msg_id:
@@ -545,6 +577,14 @@ async def clear_pending_join_message(context: ContextTypes.DEFAULT_TYPE, user_id
         except Exception as e:
             logging.error(f"Delete pending join message error ({user_id}/{msg_id}): {e}")
     clear_pending_join_message_id(user_id)
+
+    dock_id = get_pending_dock_message_id(user_id)
+    if dock_id and int(dock_id) != int(msg_id or 0):
+        try:
+            await context.bot.delete_message(chat_id=user_id, message_id=int(dock_id))
+        except Exception as e:
+            logging.error(f"Delete pending dock message error ({user_id}/{dock_id}): {e}")
+    clear_pending_dock_message_id(user_id)
 
 
 def _key_to_redis_and_file(key_or_file: str):
@@ -1570,7 +1610,6 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
         ],
         [btn("𝐕𝐈𝐄𝐖 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK)],
         [btn("𝐎𝐏𝐄𝐍 𝐁𝐎𝐓 𝐃𝐀𝐒𝐇𝐁𝐎𝐀𝐑𝐃", "success", E_FOUR_STARS, callback_data="pending_open_dashboard")],
-        pending_kb.inline_keyboard[0],
     ])
 
     try:
@@ -1598,12 +1637,13 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
         one_time_keyboard=True,
     )
     try:
-        await context.bot.send_message(
+        dock_sent = await context.bot.send_message(
             chat_id=user.id,
             text=f'{ce(E_PIN_DOT, "👇")} <b>Tap below to launch & open bot dashboard:</b>',
             reply_markup=reply_kb,
             parse_mode="HTML",
         )
+        save_pending_dock_message_id(user.id, dock_sent.message_id)
     except Exception as e:
         logging.error(f"Reply keyboard send error for {user.id}: {e}")
 
@@ -2335,7 +2375,7 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
         save_user_permanent(user, "interaction")
     text = update.message.text.strip()
 
-    # Reply keyboard dock button: LAUNCH OFFICIAL BOT -> clear pending, remove dock, open dashboard + pending_kb
+    # Reply keyboard dock button: LAUNCH OFFICIAL BOT -> clear pending & dock msg, remove dock, open dashboard
     if "𝐋𝐀𝐔𝐍𝐂𝐇 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐁𝐎𝐓" in text or "LAUNCH OFFICIAL BOT" in text.upper():
         if user:
             await clear_pending_join_message(context, user.id)
@@ -2350,11 +2390,6 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
             reply_markup=main_menu_keyboard(),
             parse_mode="HTML",
             disable_web_page_preview=True,
-        )
-        await update.message.reply_text(
-            f'{ce(E_PIN_DOT, "👇")} <b>Direct Sync Link:</b>',
-            reply_markup=pending_kb,
-            parse_mode="HTML",
         )
         return
 
@@ -2479,7 +2514,13 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
                 logging.error(f"Delete pending message error: {e}")
 
         welcome_text = build_welcome_message(user_display)
-        await context.bot.send_message(chat_id=chat_id, text=welcome_text, reply_markup=main_menu_keyboard(), parse_mode="HTML", disable_web_page_preview=True)
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=welcome_text,
+            reply_markup=main_menu_keyboard(),
+            parse_mode="HTML",
+            disable_web_page_preview=True,
+        )
 
     elif data == "otc_live":
         if user:
@@ -3130,5 +3171,4 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-type', 'text/plain')
         self.end_headers()
-
         self.wfile.write(f"{BOT_NAME} Data Log Bot is active on Vercel!".encode('utf-8'))
