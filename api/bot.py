@@ -2238,14 +2238,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 plain_text=plain_raw if not is_sticker else None,
             )
             get_next_count(CHANNEL_POST_COUNTER_KEY)
-            try:
-                await context.bot.send_message(
-                    chat_id=ADMIN_USER_ID,
-                    text=build_broadcast_report_text(channel_title, res),
-                    parse_mode="HTML"
-                )
-            except Exception:
-                pass
+            logging.info(f"BCAST1 delivered={res['delivered']} blocked={res['newly_blocked']} failed={res['failed']}")
             return
 
         # Broadcast 2: Fixed Buttons (CONTACT OWNER + START THE BOT)
@@ -2261,14 +2254,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 plain_text=plain_raw if not is_sticker else None,
             )
             get_next_count(CHANNEL_POST_COUNTER_KEY)
-            try:
-                await context.bot.send_message(
-                    chat_id=ADMIN_USER_ID,
-                    text=build_broadcast_report_text(channel_title, res),
-                    parse_mode="HTML"
-                )
-            except Exception:
-                pass
+            logging.info(f"BCAST2 delivered={res['delivered']} blocked={res['newly_blocked']} failed={res['failed']}")
             return
 
         # Broadcast 3: Ask-Before-Send
