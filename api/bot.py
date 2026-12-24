@@ -404,7 +404,7 @@ def _emoji_for_button_label(label: str, fallback_emoji: str, fallback_text: str)
 def build_fixed_broadcast_2_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [
-            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             btn("𝐒𝐓𝐀𝐑𝐓 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_ROCKET_BLAST, url=BOT_START_URL),
         ]
     ])
@@ -1141,42 +1141,56 @@ async def deliver_to_users(
     newly_blocked = 0
     failed = 0
 
-    has_html_text = bool(fallback_text and str(fallback_text).strip())
-    has_plain_text = bool(plain_text and str(plain_text).strip())
+    has_html_text = bool(fallback_text is not None and str(fallback_text).strip() != "")
+    has_plain_text = bool(plain_text is not None and str(plain_text).strip() != "")
     clean_plain = (
-        plain_text.strip()
+        plain_text
         if has_plain_text
-        else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or "")).strip()
+        else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or ""))
     )
 
     for uid in targets:
         sent_ok = False
         for attempt in range(2):
             try:
-                if photo_file_id:
-                    caption_val = fallback_text if has_html_text else (clean_plain or None)
-                    try:
-                        await context.bot.send_photo(
-                            chat_id=uid,
-                            photo=photo_file_id,
-                            caption=caption_val or None,
-                            reply_markup=reply_markup,
-                            parse_mode="HTML" if (caption_val and has_html_text) else None,
-                        )
-                    except Exception:
-                        await context.bot.copy_message(
-                            chat_id=uid,
-                            from_chat_id=from_chat_id,
-                            message_id=message_id,
-                            reply_markup=reply_markup,
-                        )
-                elif sticker_file_id:
+                if sticker_file_id:
                     await context.bot.copy_message(
                         chat_id=uid,
                         from_chat_id=from_chat_id,
                         message_id=message_id,
                     )
-                elif has_html_text or clean_plain:
+                elif photo_file_id:
+                    if reply_markup is not None:
+                        caption_val = fallback_text if has_html_text else (clean_plain if has_plain_text else None)
+                        try:
+                            await context.bot.send_photo(
+                                chat_id=uid,
+                                photo=photo_file_id,
+                                caption=caption_val,
+                                reply_markup=reply_markup,
+                                parse_mode="HTML" if (caption_val and has_html_text) else None,
+                            )
+                        except Exception:
+                            await context.bot.copy_message(
+                                chat_id=uid,
+                                from_chat_id=from_chat_id,
+                                message_id=message_id,
+                                reply_markup=reply_markup,
+                            )
+                    else:
+                        await context.bot.copy_message(
+                            chat_id=uid,
+                            from_chat_id=from_chat_id,
+                            message_id=message_id,
+                        )
+                elif reply_markup is None and not has_html_text and not has_plain_text:
+                    # Single emoji / short media / non-text post: direct copy_message like Code 2
+                    await context.bot.copy_message(
+                        chat_id=uid,
+                        from_chat_id=from_chat_id,
+                        message_id=message_id,
+                    )
+                elif has_html_text or has_plain_text:
                     txt = fallback_text if has_html_text else clean_plain
                     try:
                         await context.bot.send_message(
@@ -1231,7 +1245,7 @@ async def deliver_to_users(
                     failed += 1
                     break
         if sent_ok:
-            await asyncio.sleep(0.03)
+            await asyncio.sleep(0.02)
 
     return {
         "total_saved": len(all_users),
@@ -1401,7 +1415,7 @@ def my_profile_keyboard() -> InlineKeyboardMarkup:
             btn("𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_TARGET_RING, url=CHANNEL_LINK),
         ],
         [
-            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
         ],
         [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "success", E_FOUR_STARS, callback_data="back_home")],
@@ -1561,7 +1575,7 @@ def main_menu_keyboard():
             btn("𝐉𝐎𝐈𝐍 𝐌.𝐊 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_DIAMOND, url=CHANNEL_LINK),
         ],
         [
-            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
         ],
     ]
     return InlineKeyboardMarkup(keyboard)
@@ -1606,7 +1620,7 @@ async def handle_join_request(update: Update, context: ContextTypes.DEFAULT_TYPE
         ],
         [
             btn("𝐕𝐈𝐏 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐂𝐄𝐒𝐒", "primary", E_DIAMOND, url="https://t.me/m/7LE78wShYTc0"),
-            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
         ],
         [btn("𝐕𝐈𝐄𝐖 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK)],
         [btn("𝐎𝐏𝐄𝐍 𝐁𝐎𝐓 𝐃𝐀𝐒𝐇𝐁𝐎𝐀𝐑𝐃", "success", E_FOUR_STARS, callback_data="pending_open_dashboard")],
@@ -1777,7 +1791,7 @@ async def vip_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
         [btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_vip")],
         [btn("𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "primary", E_DIAMOND, callback_data="vip_joining")],
-        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
+        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME)],
         [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
     ])
     await update.message.reply_text(resp_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
@@ -1794,7 +1808,7 @@ async def contact_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f'{ce(E_PIN_DOT, "👇")} 𝐓𝐚𝐩 𝐭𝐡𝐞 "𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 𝐍𝐎𝐖" 𝐛𝐮𝐭𝐭𝐨𝐧 𝐛𝐞𝐥𝐨𝐰! {ce(E_CHECK_GREEN, "✅")}'
     )
     kb = InlineKeyboardMarkup([
-        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 𝐍𝐎𝐖", "danger", E_CROWN, url=ADMIN_USERNAME)],
+        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 𝐍𝐎𝐖", "primary", E_CROWN, url=ADMIN_USERNAME)],
         [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
     ])
     await update.message.reply_text(contact_text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
@@ -1899,7 +1913,7 @@ async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
-            [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
+            [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME)],
         ])
         await context.bot.send_message(chat_id=target_uid, text=msg, reply_markup=kb, parse_mode="HTML")
         await update.message.reply_text(
@@ -2139,7 +2153,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
         text_or_caption = message.caption_html or message.text_html or message.caption or message.text or ""
         plain_raw = message.caption or message.text or ""
 
-        # Broadcast 1: Plain / No Buttons
+        # Broadcast 1: Plain / No Buttons (single word/emoji/media safe)
         if chat_id == int(BROADCAST_CHANNEL_PLAIN_ID):
             res = await deliver_to_users(
                 context,
@@ -2162,7 +2176,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 pass
             return
 
-        # Broadcast 2: Fixed Buttons (CONTACT OWNER + START THE BOT)
+        # Broadcast 2: Fixed Buttons (CONTACT OWNER blue + START THE BOT green)
         if chat_id == int(BROADCAST_CHANNEL_FIXED_ID):
             res = await deliver_to_users(
                 context,
@@ -2206,7 +2220,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 f'{ce(E_TARGET_RING, "📢")} <b>Channel:</b> {html.escape(channel_title)}\n\n'
                 f'{ce(E_FOUR_STARS, "✨")} <b>Post hold par hai. 2 ya 3 buttons ka reply bhejein:</b>\n\n'
                 f'<code>Btn1: 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 | {CHANNEL_LINK} | green\n'
-                f'Btn2: 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 | {ADMIN_USERNAME} | red\n'
+                f'Btn2: 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 | {ADMIN_USERNAME} | blue\n'
                 f'Btn3: 𝐒𝐓𝐀𝐑𝐓 𝐓𝐇𝐄 𝐁𝐎𝐓 | {BOT_START_URL} | blue</code>'
             )
             kb = InlineKeyboardMarkup([[btn("𝐂𝐀𝐍𝐂𝐄𝐋 𝐃𝐑𝐀𝐅𝐓", "danger", E_BTN_DEL_CROSS, callback_data=f"bcast3_cancel:{draft_id}")]])
@@ -2278,7 +2292,7 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
         f'<i>(Example: <code>12345678</code>)</i>'
     )
     kb = InlineKeyboardMarkup([
-        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
+        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME)],
         [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
     ])
     sent = await context.bot.send_message(chat_id=query.message.chat.id, text=text, reply_markup=kb, parse_mode="HTML")
@@ -2360,7 +2374,7 @@ async def receive_trader_id_handler(update: Update, context: ContextTypes.DEFAUL
     )
 
     user_kb = InlineKeyboardMarkup([
-        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME)],
+        [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME)],
         [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home_delete")],
     ])
 
@@ -2400,7 +2414,7 @@ async def global_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE
             parsed = parse_custom_buttons_input(text)
             if len(parsed) < 2:
                 await update.message.reply_text(
-                    f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Kam se kam 2 buttons dein:</b>\n<code>Btn1: 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 | {CHANNEL_LINK} | green\nBtn2: 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 | {ADMIN_USERNAME} | red</code>',
+                    f'{ce(E_WARN_TRIANGLE, "⚠️")} <b>Kam se kam 2 buttons dein:</b>\n<code>Btn1: 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐂𝐇𝐀𝐍𝐍𝐄𝐋 | {CHANNEL_LINK} | green\nBtn2: 𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑 | {ADMIN_USERNAME} | blue</code>',
                     parse_mode="HTML"
                 )
                 return
@@ -2724,7 +2738,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐕𝐈𝐏 𝐋𝐈𝐍𝐊", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐏𝐀𝐘𝐌𝐄𝐍𝐓", "primary", E_MEDAL_RIBBON, url=ADMIN_USERNAME),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
@@ -2767,7 +2781,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐅𝐎𝐑 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋 𝐒𝐄𝐒𝐒𝐈𝐎𝐍", "primary", E_CHAT_BUBBLE, url=ADMIN_USERNAME)],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -2791,7 +2805,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
@@ -2814,7 +2828,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
@@ -2839,7 +2853,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "success", E_CHECK_GREEN, callback_data="verify_id_vip"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
@@ -2858,7 +2872,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         )
         kb = InlineKeyboardMarkup([
             [
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
                 btn("𝐕𝐈𝐏 𝐉𝐎𝐈𝐍𝐈𝐍𝐆", "success", E_DIAMOND, callback_data="vip_joining"),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -2885,7 +2899,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "success", E_CHECK_GREEN, callback_data="verify_id_vip"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
@@ -2916,7 +2930,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_compound"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
@@ -2947,7 +2961,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_tournament"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
@@ -2978,7 +2992,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
         kb = InlineKeyboardMarkup([
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
                 btn("𝐉𝐎𝐈𝐍 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "primary", E_TARGET_RING, url=CHANNEL_LINK),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -3001,7 +3015,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐇𝐎𝐖 𝐓𝐎 𝐉𝐎𝐈𝐍 𝐕𝐈𝐏", "primary", E_DIAMOND, callback_data="vip_joining")],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
@@ -3024,7 +3038,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_choose"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
@@ -3075,7 +3089,7 @@ async def button_callback_handler(update: Update, context: ContextTypes.DEFAULT_
             [btn("𝐂𝐑𝐄𝐀𝐓𝐄 𝐐𝐔𝐎𝐓𝐄𝐗 𝐀𝐂𝐂𝐎𝐔𝐍𝐓", "success", E_DIAMOND, url=QUOTEX_LINK)],
             [
                 btn("𝐕𝐄𝐑𝐈𝐅𝐘 𝐓𝐑𝐀𝐃𝐄𝐑 𝐈𝐃", "primary", E_CHECK_GREEN, callback_data="verify_id_tournament"),
-                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
+                btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
             ],
             [btn("𝐁𝐀𝐂𝐊 𝐌𝐄𝐍𝐔", "primary", E_FOUR_STARS, callback_data="back_home")],
         ])
