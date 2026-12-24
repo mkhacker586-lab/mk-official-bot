@@ -401,11 +401,10 @@ def _emoji_for_button_label(label: str, fallback_emoji: str, fallback_text: str)
     return fallback_emoji, ""
 
 
-# Sirf Broadcast 2 mein CONTACT OWNER blue ("primary")
 def build_fixed_broadcast_2_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [
-            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "primary", E_CROWN, url=ADMIN_USERNAME),
+            btn("𝐂𝐎𝐍𝐓𝐀𝐂𝐓 𝐎𝐖𝐍𝐄𝐑", "danger", E_CROWN, url=ADMIN_USERNAME),
             btn("𝐒𝐓𝐀𝐑𝐓 𝐓𝐇𝐄 𝐁𝐎𝐓", "success", E_ROCKET_BLAST, url=BOT_START_URL),
         ]
     ])
@@ -1731,7 +1730,7 @@ async def channel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f'{ce(E_TARGET_RING, "📢")} 𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋\n\n'
         f'{ce(E_FOUR_STARS, "✨")} <b>Stay Connected • Stay Informed</b>\n\n'
         f'{ce(E_FIRE, "🔥")} <b>Get the Latest Trading Updates, Market Analysis, Signal Updates, and Official Announcements.</b>\n\n'
-        f'{ce(E_PIN_DOT, "👇")} 𝐓𝐚𝐩 𝐭𝐡𝐞 𝐁𝐮𝐭𝐭𝐨𝐧 𝐁𝐞𝐥𝐨𝐰 𝐭𝐨 𝐉𝐨𝐢𝐧 𝐎𝐮𝐫 𝐎𝐟𝐟𝐢𝐜𝐢𝐀𝐥 𝐂𝐡𝐚𝐧𝐧𝐞𝐥! {ce(E_TARGET_RING, "📢")}'
+        f'{ce(E_PIN_DOT, "👇")} 𝐓𝐚𝐩 𝐭𝐡𝐞 𝐁𝐮𝐭𝐭𝐨𝐧 𝐁𝐞𝐥𝐨𝐰 𝐭𝐨 𝐉𝐨𝐢𝐧 𝐎𝐮𝐫 𝐎𝐟𝐟𝐢𝐜𝐢𝐚𝐥 𝐂𝐡𝐚𝐧𝐧𝐞𝐥! {ce(E_TARGET_RING, "📢")}'
     )
     kb = InlineKeyboardMarkup([
         [btn("𝐉𝐎𝐈𝐍 𝐎𝐅𝐅𝐈𝐂𝐈𝐀𝐋 𝐂𝐇𝐀𝐍𝐍𝐄𝐋", "success", E_DIAMOND, url=CHANNEL_LINK)],
@@ -2163,7 +2162,7 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
                 pass
             return
 
-        # Broadcast 2: Fixed Buttons (CONTACT OWNER blue + START THE BOT green)
+        # Broadcast 2: Fixed Buttons (CONTACT OWNER + START THE BOT)
         if chat_id == int(BROADCAST_CHANNEL_FIXED_ID):
             res = await deliver_to_users(
                 context,
