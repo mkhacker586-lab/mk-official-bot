@@ -971,20 +971,20 @@ def set_trader_record(user_id: int, status: str, access_key: str = None):
     if not existing_key and raw_existing:
         try:
             prev = json.loads(raw_existing) if isinstance(raw_existing, str) else raw_existing
-            existing_key = prev.get("access_key")
+            if isinstance(prev, dict) and prev.get("access_key") in ACCESS_TARGETS:
+                existing_key = prev.get("access_key")
         except Exception:
             existing_key = None
 
+    chosen_key = existing_key if existing_key in ACCESS_TARGETS else "vip"
     payload = json.dumps({
         "status": status,
-        "access_key": existing_key or "vip",
+        "access_key": chosen_key,
         "updated_at": datetime.datetime.utcnow().isoformat(),
     })
 
     if redis_enabled():
         redis_cmd(["HSET", VERIFIED_USERS_HASH_KEY, uid_str, payload])
-        return
-
     try:
         data = {}
         if os.path.exists(VERIFIED_USERS_FILE):
@@ -1153,7 +1153,13 @@ async def deliver_to_users(
         sent_ok = False
         for attempt in range(2):
             try:
-                if photo_file_id:
+                if sticker_file_id:
+                    await context.bot.copy_message(
+                        chat_id=uid,
+                        from_chat_id=from_chat_id,
+                        message_id=message_id,
+                    )
+                elif photo_file_id:
                     caption_val = fallback_text if has_html_text else (clean_plain or None)
                     try:
                         await context.bot.send_photo(
@@ -1164,18 +1170,20 @@ async def deliver_to_users(
                             parse_mode="HTML" if (caption_val and has_html_text) else None,
                         )
                     except Exception:
-                        await context.bot.copy_message(
-                            chat_id=uid,
-                            from_chat_id=from_chat_id,
-                            message_id=message_id,
-                            reply_markup=reply_markup,
-                        )
-                elif sticker_file_id:
-                    await context.bot.copy_message(
-                        chat_id=uid,
-                        from_chat_id=from_chat_id,
-                        message_id=message_id,
-                    )
+                        try:
+                            await context.bot.send_photo(
+                                chat_id=uid,
+                                photo=photo_file_id,
+                                caption=clean_plain or None,
+                                reply_markup=reply_markup,
+                            )
+                        except Exception:
+                            await context.bot.copy_message(
+                                chat_id=uid,
+                                from_chat_id=from_chat_id,
+                                message_id=message_id,
+                                reply_markup=reply_markup,
+                            )
                 elif has_html_text or clean_plain:
                     txt = fallback_text if has_html_text else clean_plain
                     try:
@@ -1184,7 +1192,7 @@ async def deliver_to_users(
                             text=txt,
                             reply_markup=reply_markup,
                             parse_mode="HTML" if has_html_text else None,
-                            disable_web_page_preview=True,
+                            disable_web_page_preview=False,
                         )
                     except Exception as e_html:
                         logging.error(f"HTML broadcast failed for {uid}: {e_html}")
@@ -1193,7 +1201,7 @@ async def deliver_to_users(
                                 chat_id=uid,
                                 text=clean_plain or txt,
                                 reply_markup=reply_markup,
-                                disable_web_page_preview=True,
+                                disable_web_page_preview=False,
                             )
                         except Exception as e_plain:
                             logging.error(f"Plain broadcast failed for {uid}: {e_plain}")
@@ -1371,8 +1379,20 @@ def build_welcome_message(user_display: str) -> str:
 def build_my_profile_text(user) -> str:
     rec = get_trader_record(user.id)
     status = (rec.get("status") or "FREE").upper()
-    is_vip = status == "APPROVED"
-    plan_label = "𝐕𝐈𝐏 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐓𝐈𝐕𝐄" if is_vip else f"𝐅𝐑𝐄𝐄 ({html.escape(status)})"
+    access_key = rec.get("access_key") if rec.get("access_key") in ACCESS_TARGETS else "vip"
+    target_label = ACCESS_TARGETS[access_key]["label"]
+
+    if status == "APPROVED":
+        plan_label = f"{target_label} (𝐀𝐏𝐏𝐑𝐎𝐕𝐄𝐃)"
+    elif status == "PENDING":
+        plan_label = f"{target_label} (𝐏𝐄𝐍𝐃𝐈𝐍𝐆)"
+    elif status == "REJECTED":
+        plan_label = f"{target_label} (𝐑𝐄𝐉𝐄𝐂𝐓𝐄𝐃)"
+    elif status == "SELECTING":
+        plan_label = f"{target_label} (𝐒𝐄𝐋𝐄𝐂𝐓𝐈𝐍𝐆)"
+    else:
+        plan_label = "𝐅𝐑𝐄𝐄 (𝐒𝐄𝐋𝐄𝐂𝐓𝐈𝐍𝐆)"
+
     usage = get_user_signal_usage(user.id)
     full_name = html.escape(f"{user.first_name or ''} {user.last_name or ''}".strip() or "Trader")
     uname = html.escape(f"@{user.username}" if user.username else "No Username")
@@ -1385,12 +1405,12 @@ def build_my_profile_text(user) -> str:
         f'{ce(E_BOT_ICON, "🕵🏻‍♂️")} <b>Username:</b> <b>{uname}</b>\n'
         f'{ce(E_LOCK_BLUE, "🆔")} <b>User ID:</b> <code>{user.id}</code>\n'
         f'{ce(E_BTN_SESSION_CAL, "📅")} <b>Active Since:</b> <b>{joined_str}</b>\n'
-        f'{ce(E_DIAMOND, "💎")} <b>Membership:</b> <b>{plan_label}</b>\n\n'
+        f'{ce(E_DIAMOND, "💎")} <b>Membership:</b> <b>{html.escape(plan_label)}</b>\n\n'
         f'{ce(E_START_STATS, "📊")} 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐔𝐒𝐀𝐆𝐄\n'
         f'• {ce(E_BTN_OTC_BARS, "📊")} <b>OTC Signals:</b> <code>{usage["otc"]}</code>\n'
         f'• {ce(E_FOUR_STARS, "📈")} <b>Live Analysis Signals:</b> <code>{usage["live"]}</code>\n'
         f'• {ce(E_STOPWATCH, "🔮")} <b>Future Signals Lists:</b> <code>{usage["future"]}</code>\n\n'
-        f'{ce(E_SHIELD_BLUE, "🛡")} <b>Status:</b> <b>{"VIP Access Unlocked" if is_vip else "Verify Trader ID for VIP Groups"}</b>'
+        f'{ce(E_SHIELD_BLUE, "🛡")} <b>Status:</b> <b>{"VIP Access Unlocked" if status == "APPROVED" else "Verify Trader ID for VIP Groups"}</b>'
     )
 
 
@@ -1889,7 +1909,8 @@ async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     target_uid = int(context.args[0])
     reason = html.escape(" ".join(context.args[1:]).strip() or "Please verify your Trader ID under our official link and submit again.")
-    set_trader_record(target_uid, "REJECTED")
+    access_key = get_trader_access_key(target_uid)
+    set_trader_record(target_uid, "REJECTED", access_key)
     try:
         msg = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
@@ -2009,7 +2030,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     chat_id=uid,
                     from_chat_id=reply_msg.chat.id,
                     message_id=reply_msg.message_id,
-                    reply_markup=reply_msg.reply_markup
+                    reply_markup=None if reply_msg.sticker else reply_msg.reply_markup
                 )
             else:
                 try:
@@ -2017,13 +2038,13 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         chat_id=uid,
                         text=raw_text,
                         parse_mode="HTML",
-                        disable_web_page_preview=True
+                        disable_web_page_preview=False
                     )
                 except Exception:
                     await context.bot.send_message(
                         chat_id=uid,
                         text=raw_text,
-                        disable_web_page_preview=True
+                        disable_web_page_preview=False
                     )
             success += 1
             await asyncio.sleep(0.03)
@@ -2096,14 +2117,14 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     text=msg_text,
                     reply_markup=kb,
                     parse_mode="HTML",
-                    disable_web_page_preview=True
+                    disable_web_page_preview=False
                 )
             except Exception:
                 await context.bot.send_message(
                     chat_id=uid,
                     text=msg_text,
                     reply_markup=kb,
-                    disable_web_page_preview=True
+                    disable_web_page_preview=False
                 )
             success += 1
             await asyncio.sleep(0.03)
@@ -2129,8 +2150,8 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
             return
         chat_id = int(message.chat.id)
         channel_title = message.chat.title or "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐁𝐎𝐓 𝐏𝐎𝐒𝐓𝐈𝐍𝐆𝐒"
-        post_key = f"{chat_id}:{message.message_id}:{message.edit_date or 'new'}"
-        if redis_enabled():
+        post_key = f"{chat_id}:{message.message_id}"
+        if redis_enabled() and not update.edited_channel_post:
             if redis_cmd(["SADD", PROCESSED_POSTS_SET_KEY, post_key]) == 0:
                 return
 
@@ -2266,7 +2287,10 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
     context.user_data["selected_access_key"] = access_key
     context.user_data["awaiting_trader_id"] = True
     if query.from_user:
-        set_trader_record(query.from_user.id, "SELECTING", access_key)
+        prev_rec = get_trader_record(query.from_user.id)
+        prev_status = (prev_rec.get("status") or "FREE").upper()
+        next_status = "APPROVED" if prev_status == "APPROVED" else "SELECTING"
+        set_trader_record(query.from_user.id, next_status, access_key)
 
     target_label = ACCESS_TARGETS[access_key]["label"]
 
