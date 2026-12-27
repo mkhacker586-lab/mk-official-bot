@@ -9,6 +9,7 @@ import re
 import uuid
 import urllib.request
 import urllib.parse
+import urllib.error
 from http.server import BaseHTTPRequestHandler
 from telegram import (
     Update,
@@ -461,15 +462,72 @@ def build_markup_from_buttons_spec(buttons_spec: list[dict]) -> InlineKeyboardMa
     return InlineKeyboardMarkup([[items[0]]])
 
 
+async def _tg_api_post(method: str, payload: dict) -> tuple[bool, str]:
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/{method}"
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    def _do_req():
+        try:
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+                if body.get("ok"):
+                    return True, ""
+                return False, str(body.get("description") or "telegram_not_ok")
+        except urllib.error.HTTPError as e:
+            try:
+                err_body = e.read().decode("utf-8")
+            except Exception:
+                err_body = str(e)
+            return False, f"HTTP_{e.code}:{err_body[:180]}"
+        except Exception as e:
+            return False, f"NET:{str(e)[:180]}"
+
+    return await asyncio.to_thread(_do_req)
+
+
+def _markup_to_dict(reply_markup: InlineKeyboardMarkup | None) -> dict | None:
+    if not reply_markup:
+        return None
+    try:
+        return reply_markup.to_dict()
+    except Exception:
+        return None
+
+
 def build_broadcast_report_text(channel_title: str, res: dict) -> str:
-    failed_total = int(res.get("failed", 0)) + int(res.get("newly_blocked", 0))
+    total_saved = int(res.get("total_saved", 0))
+    delivered = int(res.get("delivered", 0))
+    already_blocked = int(res.get("already_blocked", 0))
+    newly_blocked = int(res.get("newly_blocked", 0))
+    failed = int(res.get("failed", 0))
+    blocked_total = already_blocked + newly_blocked
+    blocked_failed = blocked_total + failed
+    skipped = max(0, total_saved - delivered - blocked_failed)
     clean_title = _strip_normal_emojis(channel_title) or channel_title
+
+    err_line = ""
+    errors = res.get("sample_errors") or []
+    if errors:
+        joined = "; ".join(html.escape(str(x)[:90]) for x in errors[:3])
+        err_line = f"\n{ce(E_WARN_TRIANGLE, '⚠️')} <b>Sample Errors:</b> <code>{joined}</code>"
+
+    skip_line = f"\n{ce(E_STOPWATCH, '⏭')} <b>Skipped/Pending:</b> <code>{skipped}</code>" if skipped else ""
+
     return (
         f'{ce(E_CHECK_GREEN, "✅")} <b>Channel Auto-Broadcast Delivered!</b>\n\n'
         f'{ce(E_TARGET_RING, "📢")} <b>Channel:</b> {html.escape(clean_title)}\n'
-        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Saved Users:</b> <code>{res["total_saved"]}</code>\n'
-        f'{ce(E_SEND_PLANE, "📨")} <b>Delivered:</b> <code>{res["delivered"]}</code>\n'
-        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Blocked/Failed:</b> <code>{failed_total}</code>'
+        f'{ce(E_PEOPLE_GROUP, "👥")} <b>Total Saved Users:</b> <code>{total_saved}</code>\n'
+        f'{ce(E_SEND_PLANE, "📨")} <b>Delivered:</b> <code>{delivered}</code>\n'
+        f'{ce(E_WARN_TRIANGLE, "❌")} <b>Blocked/Failed:</b> <code>{blocked_failed}</code> '
+        f'(Blocked: <code>{blocked_total}</code>, Failed: <code>{failed}</code>)'
+        f'{skip_line}'
+        f'{err_line}'
     )
 
 
@@ -971,20 +1029,20 @@ def set_trader_record(user_id: int, status: str, access_key: str = None):
     if not existing_key and raw_existing:
         try:
             prev = json.loads(raw_existing) if isinstance(raw_existing, str) else raw_existing
-            existing_key = prev.get("access_key")
+            if isinstance(prev, dict) and prev.get("access_key") in ACCESS_TARGETS:
+                existing_key = prev.get("access_key")
         except Exception:
             existing_key = None
 
+    chosen_key = existing_key if existing_key in ACCESS_TARGETS else "vip"
     payload = json.dumps({
         "status": status,
-        "access_key": existing_key or "vip",
+        "access_key": chosen_key,
         "updated_at": datetime.datetime.utcnow().isoformat(),
     })
 
     if redis_enabled():
         redis_cmd(["HSET", VERIFIED_USERS_HASH_KEY, uid_str, payload])
-        return
-
     try:
         data = {}
         if os.path.exists(VERIFIED_USERS_FILE):
@@ -1133,112 +1191,127 @@ async def deliver_to_users(
     sticker_file_id: str = None,
     plain_text: str = None,
 ) -> dict:
-    all_users = get_all_users()
+    all_users = list(get_all_users())
     blocked_users = get_blocked_users()
     targets = [uid for uid in all_users if uid not in blocked_users]
 
     delivered = 0
     newly_blocked = 0
     failed = 0
+    sample_errors = []
+    lock = asyncio.Lock()
+    sem = asyncio.Semaphore(12)
 
+    markup_dict = _markup_to_dict(reply_markup)
     has_html_text = bool(fallback_text and str(fallback_text).strip())
-    has_plain_text = bool(plain_text and str(plain_text).strip())
     clean_plain = (
         plain_text.strip()
-        if has_plain_text
+        if (plain_text and str(plain_text).strip())
         else html.unescape(re.sub(r"<[^>]+>", "", fallback_text or "")).strip()
     )
 
-    for uid in targets:
-        sent_ok = False
-        for attempt in range(2):
-            try:
-                if photo_file_id:
-                    caption_val = fallback_text if has_html_text else (clean_plain or None)
-                    try:
-                        await context.bot.send_photo(
-                            chat_id=uid,
-                            photo=photo_file_id,
-                            caption=caption_val or None,
-                            reply_markup=reply_markup,
-                            parse_mode="HTML" if (caption_val and has_html_text) else None,
-                        )
-                    except Exception:
-                        await context.bot.copy_message(
-                            chat_id=uid,
-                            from_chat_id=from_chat_id,
-                            message_id=message_id,
-                            reply_markup=reply_markup,
-                        )
-                elif sticker_file_id:
-                    await context.bot.copy_message(
-                        chat_id=uid,
-                        from_chat_id=from_chat_id,
-                        message_id=message_id,
-                    )
-                elif has_html_text or clean_plain:
-                    txt = fallback_text if has_html_text else clean_plain
-                    try:
-                        await context.bot.send_message(
-                            chat_id=uid,
-                            text=txt,
-                            reply_markup=reply_markup,
-                            parse_mode="HTML" if has_html_text else None,
-                            disable_web_page_preview=True,
-                        )
-                    except Exception as e_html:
-                        logging.error(f"HTML broadcast failed for {uid}: {e_html}")
-                        try:
-                            await context.bot.send_message(
-                                chat_id=uid,
-                                text=clean_plain or txt,
-                                reply_markup=reply_markup,
-                                disable_web_page_preview=True,
-                            )
-                        except Exception as e_plain:
-                            logging.error(f"Plain broadcast failed for {uid}: {e_plain}")
-                            await context.bot.copy_message(
-                                chat_id=uid,
-                                from_chat_id=from_chat_id,
-                                message_id=message_id,
-                                reply_markup=reply_markup,
-                            )
+    async def _record_err(err_msg: str):
+        async with lock:
+            if len(sample_errors) < 3 and err_msg not in sample_errors:
+                sample_errors.append(err_msg)
+
+    async def _send_one(uid: int):
+        nonlocal delivered, newly_blocked, failed
+        async with sem:
+            ok = False
+            err = ""
+
+            if sticker_file_id:
+                ok, err = await _tg_api_post("sendSticker", {
+                    "chat_id": uid,
+                    "sticker": sticker_file_id,
+                })
+            elif photo_file_id:
+                cap = fallback_text if has_html_text else clean_plain
+                payload = {"chat_id": uid, "photo": photo_file_id}
+                if cap:
+                    payload["caption"] = cap
+                    if has_html_text:
+                        payload["parse_mode"] = "HTML"
+                if markup_dict:
+                    payload["reply_markup"] = markup_dict
+                ok, err = await _tg_api_post("sendPhoto", payload)
+                if not ok and (has_html_text or clean_plain):
+                    fallback_payload = {"chat_id": uid, "photo": photo_file_id}
+                    if clean_plain:
+                        fallback_payload["caption"] = clean_plain
+                    if markup_dict:
+                        fallback_payload["reply_markup"] = markup_dict
+                    ok, err = await _tg_api_post("sendPhoto", fallback_payload)
+            else:
+                txt = fallback_text if has_html_text else clean_plain
+                if not txt:
+                    copy_payload = {
+                        "chat_id": uid,
+                        "from_chat_id": from_chat_id,
+                        "message_id": message_id,
+                    }
+                    if markup_dict:
+                        copy_payload["reply_markup"] = markup_dict
+                    ok, err = await _tg_api_post("copyMessage", copy_payload)
                 else:
-                    await context.bot.copy_message(
-                        chat_id=uid,
-                        from_chat_id=from_chat_id,
-                        message_id=message_id,
-                        reply_markup=reply_markup,
-                    )
-                delivered += 1
-                sent_ok = True
-                break
-            except Forbidden:
+                    msg_payload = {
+                        "chat_id": uid,
+                        "text": txt,
+                        "disable_web_page_preview": False,
+                    }
+                    if has_html_text:
+                        msg_payload["parse_mode"] = "HTML"
+                    if markup_dict:
+                        msg_payload["reply_markup"] = markup_dict
+                    ok, err = await _tg_api_post("sendMessage", msg_payload)
+                    if not ok:
+                        fallback_payload = {
+                            "chat_id": uid,
+                            "text": clean_plain or txt,
+                            "disable_web_page_preview": False,
+                        }
+                        if markup_dict:
+                            fallback_payload["reply_markup"] = markup_dict
+                        ok, err = await _tg_api_post("sendMessage", fallback_payload)
+                    if not ok:
+                        copy_payload = {
+                            "chat_id": uid,
+                            "from_chat_id": from_chat_id,
+                            "message_id": message_id,
+                        }
+                        if markup_dict:
+                            copy_payload["reply_markup"] = markup_dict
+                        ok, err = await _tg_api_post("copyMessage", copy_payload)
+
+            if ok:
+                async with lock:
+                    delivered += 1
+                return
+
+            low = (err or "").lower()
+            if "forbidden" in low or "blocked" in low or "deactivated" in low or "chat not found" in low:
                 mark_user_blocked(uid)
-                newly_blocked += 1
-                break
-            except RetryAfter as ra:
-                await asyncio.sleep(min(float(ra.retry_after) + 0.5, 5.0))
-            except Exception as ex:
-                err_s = str(ex).lower()
-                if "blocked" in err_s or "deactivated" in err_s or "user is deactivated" in err_s:
-                    mark_user_blocked(uid)
+                async with lock:
                     newly_blocked += 1
-                    break
-                if attempt == 0:
-                    await asyncio.sleep(0.2)
-                else:
+            else:
+                async with lock:
                     failed += 1
-                    break
-        if sent_ok:
-            await asyncio.sleep(0.03)
+                await _record_err(f"{uid}:{err}")
+
+    # Chunked gather so Vercel handles larger user lists cleanly without starving event loop
+    chunk_size = 60
+    for i in range(0, len(targets), chunk_size):
+        batch = targets[i:i + chunk_size]
+        await asyncio.gather(*(_send_one(uid) for uid in batch))
 
     return {
         "total_saved": len(all_users),
-        "skipped_blocked": len(blocked_users),
+        "already_blocked": len(blocked_users),
         "delivered": delivered,
         "newly_blocked": newly_blocked,
         "failed": failed,
+        "sample_errors": sample_errors,
     }
 
 
@@ -1371,8 +1444,20 @@ def build_welcome_message(user_display: str) -> str:
 def build_my_profile_text(user) -> str:
     rec = get_trader_record(user.id)
     status = (rec.get("status") or "FREE").upper()
-    is_vip = status == "APPROVED"
-    plan_label = "𝐕𝐈𝐏 𝐏𝐑𝐄𝐌𝐈𝐔𝐌 𝐀𝐂𝐓𝐈𝐕𝐄" if is_vip else f"𝐅𝐑𝐄𝐄 ({html.escape(status)})"
+    access_key = rec.get("access_key") if rec.get("access_key") in ACCESS_TARGETS else "vip"
+    target_label = ACCESS_TARGETS[access_key]["label"]
+
+    if status == "APPROVED":
+        plan_label = f"{target_label} (𝐀𝐏𝐏𝐑𝐎𝐕𝐄𝐃)"
+    elif status == "PENDING":
+        plan_label = f"{target_label} (𝐏𝐄𝐍𝐃𝐈𝐍𝐆)"
+    elif status == "REJECTED":
+        plan_label = f"{target_label} (𝐑𝐄𝐉𝐄𝐂𝐓𝐄𝐃)"
+    elif status == "SELECTING":
+        plan_label = f"{target_label} (𝐒𝐄𝐋𝐄𝐂𝐓𝐈𝐍𝐆)"
+    else:
+        plan_label = "𝐅𝐑𝐄𝐄 (𝐒𝐄𝐋𝐄𝐂𝐓𝐈𝐍𝐆)"
+
     usage = get_user_signal_usage(user.id)
     full_name = html.escape(f"{user.first_name or ''} {user.last_name or ''}".strip() or "Trader")
     uname = html.escape(f"@{user.username}" if user.username else "No Username")
@@ -1385,12 +1470,12 @@ def build_my_profile_text(user) -> str:
         f'{ce(E_BOT_ICON, "🕵🏻‍♂️")} <b>Username:</b> <b>{uname}</b>\n'
         f'{ce(E_LOCK_BLUE, "🆔")} <b>User ID:</b> <code>{user.id}</code>\n'
         f'{ce(E_BTN_SESSION_CAL, "📅")} <b>Active Since:</b> <b>{joined_str}</b>\n'
-        f'{ce(E_DIAMOND, "💎")} <b>Membership:</b> <b>{plan_label}</b>\n\n'
+        f'{ce(E_DIAMOND, "💎")} <b>Membership:</b> <b>{html.escape(plan_label)}</b>\n\n'
         f'{ce(E_START_STATS, "📊")} 𝐒𝐈𝐆𝐍𝐀𝐋𝐒 𝐔𝐒𝐀𝐆𝐄\n'
         f'• {ce(E_BTN_OTC_BARS, "📊")} <b>OTC Signals:</b> <code>{usage["otc"]}</code>\n'
         f'• {ce(E_FOUR_STARS, "📈")} <b>Live Analysis Signals:</b> <code>{usage["live"]}</code>\n'
         f'• {ce(E_STOPWATCH, "🔮")} <b>Future Signals Lists:</b> <code>{usage["future"]}</code>\n\n'
-        f'{ce(E_SHIELD_BLUE, "🛡")} <b>Status:</b> <b>{"VIP Access Unlocked" if is_vip else "Verify Trader ID for VIP Groups"}</b>'
+        f'{ce(E_SHIELD_BLUE, "🛡")} <b>Status:</b> <b>{"VIP Access Unlocked" if status == "APPROVED" else "Verify Trader ID for VIP Groups"}</b>'
     )
 
 
@@ -1889,7 +1974,8 @@ async def reject_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     target_uid = int(context.args[0])
     reason = html.escape(" ".join(context.args[1:]).strip() or "Please verify your Trader ID under our official link and submit again.")
-    set_trader_record(target_uid, "REJECTED")
+    access_key = get_trader_access_key(target_uid)
+    set_trader_record(target_uid, "REJECTED", access_key)
     try:
         msg = (
             f'{ce(E_CROWN, "👑")} {html.escape(str(BOT_NAME))} {ce(E_CROWN, "👑")}\n\n'
@@ -2009,7 +2095,7 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     chat_id=uid,
                     from_chat_id=reply_msg.chat.id,
                     message_id=reply_msg.message_id,
-                    reply_markup=reply_msg.reply_markup
+                    reply_markup=None if reply_msg.sticker else reply_msg.reply_markup
                 )
             else:
                 try:
@@ -2017,13 +2103,13 @@ async def broadcast_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         chat_id=uid,
                         text=raw_text,
                         parse_mode="HTML",
-                        disable_web_page_preview=True
+                        disable_web_page_preview=False
                     )
                 except Exception:
                     await context.bot.send_message(
                         chat_id=uid,
                         text=raw_text,
-                        disable_web_page_preview=True
+                        disable_web_page_preview=False
                     )
             success += 1
             await asyncio.sleep(0.03)
@@ -2096,14 +2182,14 @@ async def send_btn_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     text=msg_text,
                     reply_markup=kb,
                     parse_mode="HTML",
-                    disable_web_page_preview=True
+                    disable_web_page_preview=False
                 )
             except Exception:
                 await context.bot.send_message(
                     chat_id=uid,
                     text=msg_text,
                     reply_markup=kb,
-                    disable_web_page_preview=True
+                    disable_web_page_preview=False
                 )
             success += 1
             await asyncio.sleep(0.03)
@@ -2129,8 +2215,8 @@ async def forward_channel_posts(update: Update, context: ContextTypes.DEFAULT_TY
             return
         chat_id = int(message.chat.id)
         channel_title = message.chat.title or "𝐌.𝐊 𝐓𝐑𝐀𝐃𝐄𝐑 𝐁𝐎𝐓 𝐏𝐎𝐒𝐓𝐈𝐍𝐆𝐒"
-        post_key = f"{chat_id}:{message.message_id}:{message.edit_date or 'new'}"
-        if redis_enabled():
+        post_key = f"{chat_id}:{message.message_id}"
+        if redis_enabled() and not update.edited_channel_post:
             if redis_cmd(["SADD", PROCESSED_POSTS_SET_KEY, post_key]) == 0:
                 return
 
@@ -2266,7 +2352,10 @@ async def verify_id_start_handler(update: Update, context: ContextTypes.DEFAULT_
     context.user_data["selected_access_key"] = access_key
     context.user_data["awaiting_trader_id"] = True
     if query.from_user:
-        set_trader_record(query.from_user.id, "SELECTING", access_key)
+        prev_rec = get_trader_record(query.from_user.id)
+        prev_status = (prev_rec.get("status") or "FREE").upper()
+        next_status = "APPROVED" if prev_status == "APPROVED" else "SELECTING"
+        set_trader_record(query.from_user.id, next_status, access_key)
 
     target_label = ACCESS_TARGETS[access_key]["label"]
 
